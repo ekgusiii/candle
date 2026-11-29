@@ -75,7 +75,7 @@
 </head>
 <body>
 <div id="app">
-  <canvas id="cv" aria-label="타오르는 촛불"></canvas>
+  <canvas id="cv" aria-label="피어오르는 향"></canvas>
 
   <header>
     <h1>촛불</h1>
@@ -89,7 +89,7 @@
 
   <div class="panel" id="runUI" hidden>
     <div id="time">1:00</div>
-    <div id="hint">불꽃을 바라보세요</div>
+    <div id="hint">연기를 바라보세요</div>
     <button id="stop" type="button">세션 종료</button>
   </div>
 </div>
@@ -142,7 +142,7 @@
   var tState = 0, sessionStart = 0, durMs = 60000;
   var progress = 0, tOut = 0, sceneAlpha = 1, sceneFadeFrom = 0;
   var gust = 0, nextGust = 6000, lastSec = -1;
-  var smoke = [], lastFrame = 0, wake = null;
+  var lastFrame = 0, wake = null;
 
   function setState(s, now) { state = s; tState = now; }
 
@@ -154,10 +154,10 @@
   function begin() {
     var now = performance.now();
     durMs = LENS[li] * 60000;
-    progress = 0; smoke.length = 0; gust = 0; nextGust = now + 6000;
+    progress = 0; clearSmoke(); gust = 0; nextGust = now + 6000;
     elTime.hidden = false; elStop.hidden = false;
     elTime.textContent = fmt(LENS[li] * 60);
-    elHint.textContent = '불꽃을 바라보세요';
+    elHint.textContent = '연기를 바라보세요';
     showRun();
     audioStart();
     setState('igniting', now);
@@ -264,36 +264,172 @@
     nodes = []; master = null;
   }
 
-  /* ---------- drawing ---------- */
+  /* ---------- drawing: incense stick in a brass censer, silky smoke ---------- */
   function sway(t) { return Math.sin(t * 1.3) + 0.5 * Math.sin(t * 2.7 + 1.3) + 0.25 * Math.sin(t * 5.1 + 0.4); }
-  function teardrop(x, y, h, w, sw) {
-    g.beginPath();
-    g.moveTo(x, y + w * 0.25);
-    g.bezierCurveTo(x - w * 0.95, y - h * 0.05, x - w * 0.45, y - h * 0.62, x + sw, y - h);
-    g.bezierCurveTo(x + w * 0.45, y - h * 0.62, x + w * 0.95, y - h * 0.05, x, y + w * 0.25);
-    g.closePath();
-  }
-  function drawFlame(x, y, h, w, sw) {
-    var layers = [
-      { k: 1.0, c0: 'rgba(255,150,40,0.95)', c1: 'rgba(255,110,20,0.7)', c2: 'rgba(255,80,10,0)' },
-      { k: 0.68, c0: 'rgba(255,214,130,1)', c1: 'rgba(255,196,90,0.8)', c2: 'rgba(255,190,80,0)' },
-      { k: 0.38, c0: 'rgba(255,252,232,1)', c1: 'rgba(255,246,210,0.85)', c2: 'rgba(255,240,200,0)' }
-    ];
-    for (var i = 0; i < layers.length; i++) {
-      var L = layers[i], lh = h * L.k, lw = w * L.k, ly = y - (i ? h * 0.02 * i : 0);
-      var gr = g.createLinearGradient(x, ly + lw * 0.25, x + sw * L.k, ly - lh);
-      gr.addColorStop(0, L.c0); gr.addColorStop(0.55, L.c1); gr.addColorStop(1, L.c2);
-      g.fillStyle = gr;
-      teardrop(x, ly, lh, lw, sw * L.k);
-      g.fill();
-    }
-    g.fillStyle = 'rgba(80,130,255,0.42)';
-    g.beginPath(); g.ellipse(x, y + w * 0.04, w * 0.26, w * 0.18, 0, 0, Math.PI * 2); g.fill();
-  }
   function radial(x, y, r, c0) {
     var gr = g.createRadialGradient(x, y, 0, x, y, r);
     gr.addColorStop(0, c0); gr.addColorStop(1, 'rgba(0,0,0,0)');
     return gr;
+  }
+  function smooth(a, b, v) { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }
+
+  /* powdery incense texture */
+  var grain = (function () {
+    var c = document.createElement('canvas'); c.width = 12; c.height = 240;
+    var x = c.getContext('2d');
+    x.fillStyle = '#c8894f'; x.fillRect(0, 0, 12, 240);
+    for (var i = 0; i < 700; i++) {
+      x.fillStyle = Math.random() < 0.5
+        ? 'rgba(115,58,24,' + (0.25 + Math.random() * 0.4).toFixed(2) + ')'
+        : 'rgba(245,196,138,' + (0.2 + Math.random() * 0.35).toFixed(2) + ')';
+      x.fillRect(Math.floor(Math.random() * 12), Math.floor(Math.random() * 240), 1, 1);
+    }
+    return g.createPattern(c, 'repeat');
+  })();
+
+  /* warm bokeh garland in the background (fades in while lit) */
+  var bokeh = [];
+  (function () {
+    for (var i = 0; i < 16; i++) { var a = 2.05 + i * 0.105; bokeh.push({ ax: -1, a: a, ph: i * 1.7 }); }
+    for (var j = 0; j < 13; j++) { var b = 0.95 - j * 0.12; bokeh.push({ ax: 1, a: b, ph: j * 2.3 }); }
+  })();
+
+  /* smoke: a few strands, each a chain of points advected by a curl-noise field */
+  var strands = [
+    { pts: [], seed: 0.0, w: 1.0, acc: 0 },
+    { pts: [], seed: 2.3, w: 0.75, acc: 0 },
+    { pts: [], seed: 4.9, w: 0.45, acc: 0 }
+  ];
+  function psi(x, y, t, s) {
+    return 26 * Math.sin(x * 0.021 + t * 0.33 + s) * Math.sin(y * 0.017 - t * 0.47 + s * 1.3)
+         + 13 * Math.sin(x * 0.045 - t * 0.58 + s * 2.1) * Math.sin(y * 0.039 + t * 0.41 + s * 0.7)
+         + 5 * Math.sin(x * 0.09 + y * 0.07 + t * 0.9 + s * 3.0);
+  }
+  function clearSmoke() { for (var i = 0; i < strands.length; i++) { strands[i].pts.length = 0; strands[i].acc = 0; } }
+
+  function stepSmoke(dt, t, emit, ox, oy, cx, S) {
+    var LIFE = 6.2, RATE = 42, E = 1.2, K = 70 * AMP;
+    for (var si = 0; si < strands.length; si++) {
+      var st = strands[si], P = st.pts;
+      st.acc += emit * RATE * dt;
+      while (st.acc >= 1) {
+        st.acc -= 1;
+        P.push({
+          x: ox + (Math.random() - 0.5) * 0.6, y: oy, age: 0,
+          vx: (sway(t + si * 0.4) * 4 + gust * 34) * S * AMP,
+          vy: -(60 + si * 6) * S
+        });
+      }
+      while (P.length && P[0].age >= LIFE) P.shift();
+      for (var i = 0; i < P.length; i++) {
+        var p = P[i];
+        p.age += dt;
+        var tf = smooth(0.45, 2.6, p.age);
+        var nx = (p.x - cx) / S, ny = p.y / S;
+        var cvx = (psi(nx, ny + E, t, st.seed) - psi(nx, ny - E, t, st.seed)) / (2 * E);
+        var cvy = -(psi(nx + E, ny, t, st.seed) - psi(nx - E, ny, t, st.seed)) / (2 * E);
+        p.x += (p.vx + cvx * K * tf * S) * dt;
+        p.y += (p.vy + cvy * K * 0.55 * tf * S) * dt;
+        p.vy *= (1 - 0.1 * dt);
+        p.vx *= (1 - 0.6 * dt);
+      }
+    }
+  }
+
+  function drawSmoke(S) {
+    var LIFE = 6.2, BRK = 46 * S;
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.lineCap = 'butt'; g.lineJoin = 'round';
+    for (var pass = 0; pass < 3; pass++) {
+      for (var si = 0; si < strands.length; si++) {
+        var st = strands[si], P = st.pts;
+        for (var i = P.length - 1; i > 0; i -= 3) {
+          var p = P[i], f = p.age / LIFE, fin = Math.min(1, p.age / 0.12);
+          var a, w;
+          if (pass === 0) { a = 0.03 * st.w * (1 - f) * fin; w = (6 + f * 40) * S; g.strokeStyle = 'rgba(150,168,205,' + a.toFixed(3) + ')'; }
+          else if (pass === 1) { a = 0.06 * st.w * Math.pow(1 - f, 1.2) * fin; w = (2.5 + f * 16) * S; g.strokeStyle = 'rgba(190,202,228,' + a.toFixed(3) + ')'; }
+          else { a = 0.16 * st.w * Math.pow(1 - f, 1.6) * fin; w = (1 + f * 4) * S; g.strokeStyle = 'rgba(225,232,244,' + a.toFixed(3) + ')'; }
+          if (a < 0.002) continue;
+          g.lineWidth = w;
+          g.beginPath(); g.moveTo(p.x, p.y);
+          var drawn = 0;
+          for (var k = 1; k <= 3 && i - k >= 0; k++) {
+            var q = P[i - k], r = P[i - k + 1];
+            if (Math.abs(q.x - r.x) + Math.abs(q.y - r.y) > BRK) break;
+            g.lineTo(q.x, q.y); drawn++;
+          }
+          if (drawn) g.stroke();
+        }
+      }
+    }
+    g.restore();
+  }
+
+  function brass(x0, x1) {
+    var gr = g.createLinearGradient(x0, 0, x1, 0);
+    gr.addColorStop(0, '#221a0c'); gr.addColorStop(0.16, '#5e4e28');
+    gr.addColorStop(0.36, '#b49b5f'); gr.addColorStop(0.5, '#8d7843');
+    gr.addColorStop(0.78, '#4b3d1d'); gr.addColorStop(1, '#1d160a');
+    return gr;
+  }
+
+  function drawCenser(cx, baseY, bw, lit) {
+    var bh = bw * 0.44, feetH = bw * 0.1;
+    var botY = baseY - feetH, rimY = botY - bh, rw = bw * 0.42, rry = rw * 0.17;
+
+    /* table + shadow */
+    var tg = g.createLinearGradient(0, baseY - bw * 0.1, 0, H);
+    tg.addColorStop(0, 'rgba(26,24,22,0)'); tg.addColorStop(0.15, 'rgba(26,24,22,1)'); tg.addColorStop(1, 'rgba(14,13,12,1)');
+    g.fillStyle = tg; g.fillRect(0, baseY - bw * 0.1, W, H - baseY + bw * 0.1);
+    g.fillStyle = radial(cx, baseY, bw * 0.62, 'rgba(0,0,0,0.7)');
+    g.save(); g.translate(cx, baseY); g.scale(1, 0.18); g.translate(-cx, -baseY);
+    g.fillRect(cx - bw, baseY - bw, bw * 2, bw * 2); g.restore();
+
+    /* three feet */
+    var feet = [-0.3, 0.02, 0.3];
+    for (var i = 0; i < feet.length; i++) {
+      var fx = cx + feet[i] * bw, fw = bw * 0.075;
+      g.fillStyle = brass(fx - fw, fx + fw);
+      g.beginPath();
+      g.moveTo(fx - fw, botY - bh * 0.15);
+      g.quadraticCurveTo(fx - fw * 0.55, baseY - feetH * 0.3, fx - fw * 0.15, baseY);
+      g.lineTo(fx + fw * 0.35, baseY);
+      g.quadraticCurveTo(fx + fw * 0.6, baseY - feetH * 0.4, fx + fw, botY - bh * 0.15);
+      g.closePath(); g.fill();
+    }
+
+    /* bowl body */
+    g.fillStyle = brass(cx - bw / 2, cx + bw / 2);
+    g.beginPath();
+    g.moveTo(cx - rw, rimY);
+    g.bezierCurveTo(cx - rw * 0.9, rimY + bh * 0.16, cx - bw * 0.52, rimY + bh * 0.3, cx - bw * 0.5, rimY + bh * 0.58);
+    g.bezierCurveTo(cx - bw * 0.48, rimY + bh * 0.88, cx - bw * 0.3, botY, cx, botY);
+    g.bezierCurveTo(cx + bw * 0.3, botY, cx + bw * 0.48, rimY + bh * 0.88, cx + bw * 0.5, rimY + bh * 0.58);
+    g.bezierCurveTo(cx + bw * 0.52, rimY + bh * 0.3, cx + rw * 0.9, rimY + bh * 0.16, cx + rw, rimY);
+    g.closePath(); g.fill();
+    var vg = g.createLinearGradient(0, rimY, 0, botY);
+    vg.addColorStop(0, 'rgba(0,0,0,0.25)'); vg.addColorStop(0.45, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+    g.fillStyle = vg; g.fill();
+    /* worn highlight */
+    g.fillStyle = radial(cx - bw * 0.2, rimY + bh * 0.52, bw * 0.22, 'rgba(230,205,140,0.18)');
+    g.fill();
+    /* shoulder line */
+    g.strokeStyle = 'rgba(20,14,6,0.55)'; g.lineWidth = Math.max(1, bw * 0.008);
+    g.beginPath(); g.ellipse(cx, rimY + bh * 0.2, rw * 1.04, rry * 1.05, 0, 0.08 * Math.PI, 0.92 * Math.PI); g.stroke();
+
+    /* rim + interior with ash */
+    g.fillStyle = brass(cx - rw, cx + rw);
+    g.beginPath(); g.ellipse(cx, rimY, rw, rry, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#120e08';
+    g.beginPath(); g.ellipse(cx, rimY + rry * 0.08, rw * 0.9, rry * 0.78, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = radial(cx, rimY + rry * 0.25, rw * 0.7, 'rgba(120,112,100,0.55)');
+    g.beginPath(); g.ellipse(cx, rimY + rry * 0.2, rw * 0.84, rry * 0.62, 0, 0, Math.PI * 2); g.fill();
+    if (lit > 0.01) {
+      g.strokeStyle = 'rgba(255,170,90,' + (0.25 * lit).toFixed(3) + ')'; g.lineWidth = Math.max(1, bw * 0.01);
+      g.beginPath(); g.ellipse(cx, rimY, rw * 0.97, rry * 0.92, 0, 1.08 * Math.PI, 1.92 * Math.PI); g.stroke();
+    }
+    return rimY + rry * 0.22;
   }
 
   function frame(now) {
@@ -303,14 +439,15 @@
     var t = now / 1000;
 
     /* state machine */
-    var scale = 0;
+    var scale = 0, emit = 0;
     if (state === 'igniting') {
       var u = (now - tState) / 1600;
       if (u >= 1) { setState('burning', now); sessionStart = now; u = 1; }
       scale = u < 0.25 ? (u / 0.25) * 1.5 : 1.5 - 0.5 * (1 - Math.pow(1 - (u - 0.25) / 0.75, 2));
+      emit = smooth(0.15, 0.9, u);
     }
     if (state === 'burning') {
-      scale = 1;
+      scale = 1; emit = 1;
       var el = now - sessionStart;
       progress = Math.min(1, el / durMs);
       var sec = Math.max(0, Math.ceil((durMs - el) / 1000));
@@ -321,32 +458,28 @@
     if (state === 'dying') {
       var ud = (now - tState) / 2200;
       if (ud >= 1) { setState('out', now); tOut = now; elHint.textContent = '고요해졌어요'; elHint.hidden = false; releaseWake(); scale = 0; }
-      else scale = Math.pow(1 - ud, 1.5);
+      else { scale = Math.pow(1 - ud, 1.5); emit = 1 - ud * 0.6; }
     }
-    if (state === 'out' && now - tOut > 7000) {
-      setState('idle', now); progress = 0; smoke.length = 0;
-      sceneFadeFrom = now; showIdle();
+    if (state === 'out') {
+      emit = 0.4 * Math.max(0, 1 - (now - tOut) / 3500);
+      if (now - tOut > 7000) {
+        setState('idle', now); progress = 0; clearSmoke();
+        sceneFadeFrom = now; showIdle();
+      }
     }
     if (state === 'idle') sceneAlpha = Math.min(1, (now - sceneFadeFrom) / 1200);
     else sceneAlpha = 1;
     gust *= Math.pow(0.5, dt / 1.2);
 
     /* geometry */
-    var cx = W / 2, baseY = H * 0.62;
-    var cw = Math.min(W * 0.15, 58);
-    var fullH = Math.min(H * 0.32, 250);
-    var ch = fullH * (1 - 0.42 * progress);
-    var topY = baseY - ch;
-    var wickH = cw * 0.3;
-    var bend = cw * 0.04;
-    var tipX = cx + bend, tipY = topY - wickH;
-    var fh = Math.min(H * 0.11, 86);
-    var flick = 1 + 0.04 * Math.sin(t * 7.3) + 0.03 * Math.sin(t * 11.1 + 2);
-    var fHgt = fh * scale * flick;
-    var fWid = fh * 0.36 * Math.pow(scale, 0.6);
-    var sw = (sway(t) * fWid * 0.14 + gust * fWid * 0.5) * AMP * (state === 'dying' ? 1.8 : 1);
-    var fy = topY - wickH * 0.55;
+    var S = Math.max(0.6, Math.min(1.4, H / 800));
+    var cx = W / 2, baseY = H * 0.8;
+    var bw = Math.min(W * 0.5, 210 * S);
+    var stW = Math.max(3, 4.6 * S);
+    var fullLen = Math.min(H * 0.4, 340);
+    var burnt = state !== 'idle';
     var lit = Math.min(1, scale);
+    var emb = Math.min(1.5, scale) * (0.84 + 0.1 * Math.sin(t * 2.3) + 0.06 * Math.sin(t * 5.7 + 1));
 
     /* background */
     g.globalAlpha = 1;
@@ -354,90 +487,80 @@
     g.fillRect(0, 0, W, H);
     g.globalAlpha = sceneAlpha;
 
+    var stickBase = baseY - bw * 0.1 - bw * 0.44 + bw * 0.42 * 0.17 * 0.22;
+    var len = fullLen * (1 - 0.5 * progress);
+    var tipY = stickBase - len;
+    var ashH = burnt ? stW * 2.3 : 0;
+
     if (lit > 0.01) {
-      var R = Math.max(W, H) * 0.6;
-      var gl = (0.9 + 0.1 * Math.sin(t * 6.1 + 1)) * lit;
-      g.fillStyle = radial(cx, fy - fHgt * 0.4, R, 'rgba(255,150,60,' + (0.2 * gl).toFixed(3) + ')');
+      g.fillStyle = radial(cx, tipY, Math.max(W, H) * 0.55, 'rgba(255,120,50,' + (0.11 * lit).toFixed(3) + ')');
       g.fillRect(0, 0, W, H);
-    }
-
-    /* dish */
-    var drx = cw * 1.6, dry = cw * 0.4;
-    g.fillStyle = '#231e1a';
-    g.beginPath(); g.ellipse(cx, baseY + dry * 0.35, drx, dry, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#2f2823';
-    g.beginPath(); g.ellipse(cx, baseY, drx, dry, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#17130f';
-    g.beginPath(); g.ellipse(cx, baseY, drx * 0.82, dry * 0.74, 0, 0, Math.PI * 2); g.fill();
-
-    /* candle body */
-    var bodyG = g.createLinearGradient(cx - cw / 2, 0, cx + cw / 2, 0);
-    bodyG.addColorStop(0, '#463c30'); bodyG.addColorStop(0.35, '#cdbfa5');
-    bodyG.addColorStop(0.7, '#9d8f78'); bodyG.addColorStop(1, '#383026');
-    g.fillStyle = bodyG;
-    g.fillRect(cx - cw / 2, topY, cw, baseY - topY);
-    g.beginPath(); g.ellipse(cx, baseY, cw / 2, cw * 0.14, 0, 0, Math.PI * 2); g.fill();
-    var ery = cw * 0.15;
-    g.fillStyle = '#e8dcc2';
-    g.beginPath(); g.ellipse(cx, topY, cw / 2, ery, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#b79f78';
-    g.beginPath(); g.ellipse(cx, topY, cw * 0.3, ery * 0.6, 0, 0, Math.PI * 2); g.fill();
-    if (lit > 0.01) {
-      g.fillStyle = radial(cx, topY, cw * 0.6, 'rgba(255,200,110,' + (0.75 * lit).toFixed(3) + ')');
-      g.beginPath(); g.ellipse(cx, topY, cw / 2, ery, 0, 0, Math.PI * 2); g.fill();
-    }
-
-    /* wick */
-    g.strokeStyle = '#1a1512'; g.lineWidth = Math.max(2, cw * 0.045); g.lineCap = 'round';
-    g.beginPath(); g.moveTo(cx, topY); g.lineTo(tipX, tipY); g.stroke();
-
-    /* ember after the flame goes out */
-    if (state === 'dying' || state === 'out') {
-      var ea = state === 'out' ? Math.max(0, 1 - (now - tOut) / 4500) : 1;
-      if (ea > 0.01) {
-        ea *= 0.8 + 0.2 * Math.sin(t * 4);
-        g.fillStyle = radial(tipX, tipY, 7, 'rgba(255,90,40,' + ea.toFixed(3) + ')');
-        g.fillRect(tipX - 8, tipY - 8, 16, 16);
-        g.fillStyle = 'rgba(255,120,60,' + ea.toFixed(3) + ')';
-        g.beginPath(); g.arc(tipX, tipY, 1.8, 0, Math.PI * 2); g.fill();
+      var bR = Math.min(W, H) * 0.42, bcy = H * 0.36;
+      for (var bi = 0; bi < bokeh.length; bi++) {
+        var bk = bokeh[bi];
+        var bx = cx + bk.ax * W * 0.1 + Math.cos(bk.a) * bR, by = bcy + Math.sin(bk.a) * bR * 0.95;
+        var ba = 0.13 * lit * (0.7 + 0.3 * Math.sin(t * 0.8 + bk.ph));
+        g.fillStyle = radial(bx, by, 9 * S, 'rgba(255,190,90,' + ba.toFixed(3) + ')');
+        g.fillRect(bx - 10 * S, by - 10 * S, 20 * S, 20 * S);
       }
     }
 
-    /* flame */
-    if (scale > 0.01) {
-      drawFlame(tipX, fy, fHgt, fWid, sw);
-      g.save(); g.globalCompositeOperation = 'lighter';
-      g.fillStyle = radial(tipX + sw * 0.3, fy - fHgt * 0.4, Math.max(8, fHgt * 1.7), 'rgba(255,170,70,' + (0.32 * Math.min(1, scale)).toFixed(3) + ')');
-      g.fillRect(0, 0, W, H);
-      g.restore();
+    drawCenser(cx, baseY, bw, lit);
+
+    /* stick */
+    var x0 = cx - stW / 2, bodyTop = tipY + ashH;
+    g.fillStyle = grain;
+    g.fillRect(x0, bodyTop, stW, stickBase - bodyTop);
+    var cyl = g.createLinearGradient(x0, 0, x0 + stW, 0);
+    cyl.addColorStop(0, 'rgba(0,0,0,0.5)'); cyl.addColorStop(0.35, 'rgba(255,225,180,0.14)');
+    cyl.addColorStop(0.7, 'rgba(0,0,0,0.12)'); cyl.addColorStop(1, 'rgba(0,0,0,0.55)');
+    g.fillStyle = cyl;
+    g.fillRect(x0, bodyTop, stW, stickBase - bodyTop);
+    if (lit > 0.01) {
+      var warm = g.createLinearGradient(0, bodyTop, 0, bodyTop + stW * 10);
+      warm.addColorStop(0, 'rgba(255,120,50,' + (0.45 * lit).toFixed(3) + ')'); warm.addColorStop(1, 'rgba(255,120,50,0)');
+      g.fillStyle = warm; g.fillRect(x0, bodyTop, stW, stW * 10);
+    }
+
+    /* ash cap + ember */
+    if (burnt) {
+      var ag = g.createLinearGradient(x0, 0, x0 + stW, 0);
+      ag.addColorStop(0, '#4c4741'); ag.addColorStop(0.4, '#cbc5bc'); ag.addColorStop(1, '#5a554e');
+      g.fillStyle = ag;
+      g.beginPath();
+      g.moveTo(x0, bodyTop); g.lineTo(x0 + stW * 0.08, tipY + stW * 0.3);
+      g.quadraticCurveTo(cx, tipY - stW * 0.25, x0 + stW * 0.92, tipY + stW * 0.3);
+      g.lineTo(x0 + stW, bodyTop); g.closePath(); g.fill();
+
+      var e = Math.min(1.5, emb), ea = 0;
+      if (state === 'dying' || state === 'out') {
+        ea = state === 'out' ? Math.max(0, 1 - (now - tOut) / 4500) : 1;
+        ea *= 0.6 * (0.8 + 0.2 * Math.sin(t * 4));
+      }
+      var glowA = Math.max(e, ea);
+      if (glowA > 0.01) {
+        var heat = g.createLinearGradient(0, bodyTop, 0, tipY);
+        heat.addColorStop(0, 'rgba(255,60,20,' + Math.min(1, glowA).toFixed(3) + ')');
+        heat.addColorStop(0.6, 'rgba(255,90,30,' + (0.35 * Math.min(1, glowA)).toFixed(3) + ')');
+        heat.addColorStop(1, 'rgba(255,90,30,0)');
+        g.fillStyle = heat; g.fill();
+        g.save(); g.globalCompositeOperation = 'lighter';
+        g.fillStyle = 'rgba(255,150,80,' + Math.min(1, glowA).toFixed(3) + ')';
+        g.fillRect(x0, bodyTop - Math.max(1, stW * 0.22), stW, Math.max(1.5, stW * 0.4));
+        g.fillStyle = radial(cx, bodyTop - stW * 0.6, stW * 3.2, 'rgba(255,70,25,' + (0.75 * glowA).toFixed(3) + ')');
+        g.fillRect(cx - stW * 4, bodyTop - stW * 4.6, stW * 8, stW * 8);
+        g.fillStyle = radial(cx, bodyTop - stW, stW * 13, 'rgba(255,120,50,' + (0.16 * glowA).toFixed(3) + ')');
+        g.fillRect(cx - stW * 14, bodyTop - stW * 15, stW * 28, stW * 28);
+        g.restore();
+      }
+    } else {
+      g.fillStyle = 'rgba(70,38,18,0.6)';
+      g.fillRect(x0, tipY, stW, stW * 0.5);
     }
 
     /* smoke */
-    if (state === 'out') {
-      var us = Math.min(1, (now - tOut) / 6000);
-      var rate = 30 * (1 - us);
-      var n = rate * dt + (Math.random() < (rate * dt) % 1 ? 1 : 0);
-      for (var k = 0; k < Math.floor(n); k++) {
-        if (smoke.length < 160) smoke.push({
-          x: tipX + (Math.random() - 0.5) * 2, y: tipY, age: 0,
-          life: 3.5 + Math.random() * 2, vy: -(28 + Math.random() * 24) * (H / 800),
-          vx: (Math.random() - 0.5) * 5, seed: Math.random() * 10
-        });
-      }
-    }
-    for (var i = smoke.length - 1; i >= 0; i--) {
-      var p = smoke[i];
-      p.age += dt;
-      if (p.age >= p.life) { smoke.splice(i, 1); continue; }
-      p.x += (p.vx + Math.sin(p.age * 1.6 + p.seed) * 9 * AMP) * dt;
-      p.y += p.vy * dt;
-      p.vy *= (1 - 0.15 * dt);
-      var f = p.age / p.life;
-      var a = 0.16 * Math.min(1, p.age / 0.5) * (1 - f);
-      var r = 4 + f * 30;
-      g.fillStyle = radial(p.x, p.y, r, 'rgba(205,205,205,' + a.toFixed(3) + ')');
-      g.fillRect(p.x - r, p.y - r, r * 2, r * 2);
-    }
+    stepSmoke(dt, t, emit, cx, tipY - stW * 0.1, cx, S);
+    drawSmoke(S);
     g.globalAlpha = 1;
   }
   requestAnimationFrame(frame);
