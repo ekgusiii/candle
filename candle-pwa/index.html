@@ -311,8 +311,8 @@
     var t = ac.currentTime, m = master, n = nodes;
     m.gain.cancelScheduledValues(t);
     m.gain.setValueAtTime(m.gain.value, t);
-    m.gain.linearRampToValueAtTime(0, t + 2.2);
-    setTimeout(function () { n.forEach(function (x) { try { x.stop(); } catch (e) {} }); try { m.disconnect(); } catch (e) {} }, 2500);
+    m.gain.linearRampToValueAtTime(0, t + 0.8);
+    setTimeout(function () { n.forEach(function (x) { try { x.stop(); } catch (e) {} }); try { m.disconnect(); } catch (e) {} }, 1000);
     nodes = []; master = null;
   }
 
@@ -508,18 +508,18 @@
       if (now > nextGust) { gust = 1; nextGust = now + 8000 + Math.random() * 7000; }
     }
     if (state === 'dying') {
-      var ud = (now - tState) / 2200;
+      var ud = (now - tState) / 800;
       if (ud >= 1) { setState('out', now); tOut = now; elHint.textContent = '고요해졌어요'; elHint.hidden = false; releaseWake(); scale = 0; }
       else { scale = Math.pow(1 - ud, 1.5); emit = 1 - ud * 0.6; }
     }
     if (state === 'out') {
-      emit = 0.4 * Math.max(0, 1 - (now - tOut) / 3500);
-      if (now - tOut > 7000) {
-        setState('idle', now); progress = 0; clearSmoke();
+      emit = 0.4 * Math.max(0, 1 - (now - tOut) / 700);
+      if (now - tOut > 800) {
+        setState('idle', now); progress = 0;
         sceneFadeFrom = now; showIdle();
       }
     }
-    if (state === 'idle') sceneAlpha = Math.min(1, (now - sceneFadeFrom) / 1200);
+    if (state === 'idle') sceneAlpha = Math.min(1, (now - sceneFadeFrom) / 500);
     else sceneAlpha = 1;
     gust *= Math.pow(0.5, dt / 1.2);
 
@@ -586,7 +586,7 @@
 
       var e = Math.min(1.5, emb), ea = 0;
       if (state === 'dying' || state === 'out') {
-        ea = state === 'out' ? Math.max(0, 1 - (now - tOut) / 4500) : 1;
+        ea = state === 'out' ? Math.max(0, 1 - (now - tOut) / 800) : 1;
         ea *= 0.6 * (0.8 + 0.2 * Math.sin(t * 4));
       }
       var glowA = Math.max(e, ea);
