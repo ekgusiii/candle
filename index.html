@@ -234,8 +234,9 @@
     soundOn = !soundOn;
     try { localStorage.setItem('candle.sound', soundOn ? '1' : '0'); } catch (e) {}
     renderSettings();
+    var live = (state === 'igniting' || state === 'burning');
+    if (soundOn && live && !master) { audioStart(); return; }
     if (master && ac) {
-      var live = (state === 'igniting' || state === 'burning');
       master.gain.cancelScheduledValues(ac.currentTime);
       master.gain.setTargetAtTime(soundOn && live ? 0.5 : 0, ac.currentTime, 0.1);
     }
@@ -251,11 +252,57 @@
     }
     return b;
   }
+  /* iOS/iPadOS: unlock audio inside a user gesture and route it as media playback,
+     so Web Audio is not silenced by the silent switch / silent mode. */
+  var silentEl = null, silentUrl = null;
+  function silentWav() {
+    var n = 8000, buf = new ArrayBuffer(44 + n), v = new DataView(buf), i;
+    function str(o, t) { for (var k = 0; k < t.length; k++) v.setUint8(o + k, t.charCodeAt(k)); }
+    str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVE'); str(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    str(36, 'data'); v.setUint32(40, n, true);
+    for (i = 0; i < n; i++) v.setUint8(44 + i, 128);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+  function unlockAudio(withMedia) {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state !== 'running') ac.resume();
+      var kick = ac.createBufferSource(); kick.buffer = ac.createBuffer(1, 1, 22050);
+      kick.connect(ac.destination); kick.start(0);
+    } catch (e) {}
+    if (withMedia && !navigator.audioSession) {
+      try {
+        if (!silentEl) {
+          silentEl = document.createElement('audio');
+          silentEl.setAttribute('playsinline', ''); silentEl.setAttribute('x-webkit-airplay', 'deny');
+          silentEl.loop = true; silentEl.preload = 'auto';
+          silentUrl = silentUrl || silentWav(); silentEl.src = silentUrl;
+        }
+        if (silentEl.paused) { var pr = silentEl.play(); if (pr && pr.catch) pr.catch(function () {}); }
+      } catch (e) {}
+    }
+  }
+  function onFirstGesture() {
+    unlockAudio(false);
+    if (ac && ac.state === 'running') {
+      document.removeEventListener('touchend', onFirstGesture, true);
+      document.removeEventListener('click', onFirstGesture, true);
+    }
+  }
+  document.addEventListener('touchend', onFirstGesture, true);
+  document.addEventListener('click', onFirstGesture, true);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && ac && ac.state !== 'running' && (state === 'igniting' || state === 'burning')) { try { ac.resume(); } catch (e) {} }
+  });
+
   function audioStart() {
     if (!soundOn) return;
     try {
-      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-      if (ac.state === 'suspended') ac.resume();
+      if (master) audioFade();
+      unlockAudio(true);
       master = ac.createGain();
       master.gain.setValueAtTime(0, ac.currentTime);
       master.gain.linearRampToValueAtTime(0.5, ac.currentTime + 2.5);
@@ -307,6 +354,7 @@
   }
   function audioFade() {
     clearTimeout(crackleTimer);
+    if (silentEl && !silentEl.paused) { try { silentEl.pause(); } catch (e) {} }
     if (!ac || !master) return;
     var t = ac.currentTime, m = master, n = nodes;
     m.gain.cancelScheduledValues(t);
