@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0a09">
+<meta name="apple-mobile-web-app-title" content="촛불">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>촛불</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  /* Layout: full-screen dark stage, one candle centered, controls pinned to the bottom. */
+  :root {
+    --bg: #0b0a09;
+    --ink: #e9e2d6;
+    --ink-dim: #8c8478;
+    --amber: #e0b45a;
+    --amber-ink: #1c1407;
+    --chip: #1a1714;
+    --font: 'Noto Sans KR', system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+    color-scheme: dark;
+  }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); overflow: hidden; }
+  body { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  #app { position: relative; height: 100%; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  header {
+    position: absolute; left: 0; right: 0;
+    top: calc(env(safe-area-inset-top) + 14px);
+    padding: 0 18px; height: 40px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  header h1 { margin: 0; font-size: 16px; font-weight: 400; letter-spacing: .08em; }
+  #sound {
+    position: absolute; right: 18px; top: 50%; transform: translateY(-50%);
+    font: 400 13px var(--font); color: var(--ink-dim);
+    background: var(--chip); border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer;
+  }
+  #sound[aria-pressed="true"] { color: var(--amber); }
+
+  .panel {
+    position: absolute; left: 18px; right: 18px;
+    bottom: calc(env(safe-area-inset-bottom) + 28px);
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  #pill {
+    font: 400 14px var(--font); color: var(--ink-dim);
+    background: var(--chip); border: 0; border-radius: 999px; padding: 11px 20px; cursor: pointer;
+  }
+  #pill b { color: var(--amber); font-weight: 500; margin: 0 2px 0 4px; }
+  #start {
+    width: 100%; max-width: 420px; height: 54px;
+    font: 500 16px var(--font); color: var(--amber-ink);
+    background: var(--amber); border: 0; border-radius: 14px; cursor: pointer;
+  }
+  #start:active { transform: scale(.985); }
+  button:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+
+  #time { font-size: 22px; font-weight: 500; color: #f0d79a; font-variant-numeric: tabular-nums; min-height: 30px; }
+  #hint { font-size: 14px; font-weight: 300; color: var(--ink-dim); min-height: 20px; }
+  #stop {
+    margin-top: 4px; font: 400 14px var(--font); color: var(--ink-dim);
+    background: none; border: 0; padding: 10px 14px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="cv" aria-label="타오르는 촛불"></canvas>
+
+  <header>
+    <h1>촛불</h1>
+    <button id="sound" type="button" aria-pressed="true">소리 켬</button>
+  </header>
+
+  <div class="panel" id="idleUI">
+    <button id="pill" type="button">세션 길이<b id="lenText">1분</b>›</button>
+    <button id="start" type="button">불 켜기</button>
+  </div>
+
+  <div class="panel" id="runUI" hidden>
+    <div id="time">1:00</div>
+    <div id="hint">불꽃을 바라보세요</div>
+    <button id="stop" type="button">세션 종료</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var cv = document.getElementById('cv');
+  var g = cv.getContext('2d');
+  var idleUI = document.getElementById('idleUI');
+  var runUI = document.getElementById('runUI');
+  var elTime = document.getElementById('time');
+  var elHint = document.getElementById('hint');
+  var elStop = document.getElementById('stop');
+  var elPill = document.getElementById('pill');
+  var elLen = document.getElementById('lenText');
+  var elStart = document.getElementById('start');
+  var elSound = document.getElementById('sound');
+
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var AMP = reduce ? 0.3 : 1;
+
+  /* ---------- settings ---------- */
+  var LENS = [1, 3, 5, 10];
+  var li = 0, soundOn = true;
+  try {
+    var s1 = parseInt(localStorage.getItem('candle.li'), 10);
+    if (s1 >= 0 && s1 < LENS.length) li = s1;
+    if (localStorage.getItem('candle.sound') === '0') soundOn = false;
+  } catch (e) {}
+  function renderSettings() {
+    elLen.textContent = LENS[li] + '분';
+    elSound.textContent = soundOn ? '소리 켬' : '소리 끔';
+    elSound.setAttribute('aria-pressed', String(soundOn));
+  }
+  renderSettings();
+
+  /* ---------- canvas ---------- */
+  var W = 0, H = 0, dpr = 1;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  /* ---------- state ---------- */
+  var state = 'idle';          // idle | igniting | burning | dying | out
+  var tState = 0, sessionStart = 0, durMs = 60000;
+  var progress = 0, tOut = 0, sceneAlpha = 1, sceneFadeFrom = 0;
+  var gust = 0, nextGust = 6000, lastSec = -1;
+  var smoke = [], lastFrame = 0, wake = null;
+
+  function setState(s, now) { state = s; tState = now; }
+
+  function fmt(sec) { var m = Math.floor(sec / 60), r = sec % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
+
+  function showIdle() { runUI.hidden = true; idleUI.hidden = false; }
+  function showRun() { idleUI.hidden = true; runUI.hidden = false; }
+
+  function begin() {
+    var now = performance.now();
+    durMs = LENS[li] * 60000;
+    progress = 0; smoke.length = 0; gust = 0; nextGust = now + 6000;
+    elTime.hidden = false; elStop.hidden = false;
+    elTime.textContent = fmt(LENS[li] * 60);
+    elHint.textContent = '불꽃을 바라보세요';
+    showRun();
+    audioStart();
+    setState('igniting', now);
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { wake = l; }, function () {}); } catch (e) {}
+  }
+  function startDying(now) {
+    if (state !== 'igniting' && state !== 'burning') return;
+    setState('dying', now);
+    elTime.hidden = true; elStop.hidden = true; elHint.textContent = '';
+    audioFade();
+  }
+  function releaseWake() { try { if (wake) { wake.release(); wake = null; } } catch (e) {} }
+
+  elStart.addEventListener('click', begin);
+  elStop.addEventListener('click', function () { startDying(performance.now()); });
+  elPill.addEventListener('click', function () {
+    li = (li + 1) % LENS.length;
+    try { localStorage.setItem('candle.li', String(li)); } catch (e) {}
+    renderSettings();
+  });
+  elSound.addEventListener('click', function () {
+    soundOn = !soundOn;
+    try { localStorage.setItem('candle.sound', soundOn ? '1' : '0'); } catch (e) {}
+    renderSettings();
+    if (master && ac) {
+      var live = (state === 'igniting' || state === 'burning');
+      master.gain.cancelScheduledValues(ac.currentTime);
+      master.gain.setTargetAtTime(soundOn && live ? 0.5 : 0, ac.currentTime, 0.1);
+    }
+  });
+
+  /* ---------- audio ---------- */
+  var ac = null, master = null, nodes = [], crackleTimer = 0;
+  function noiseBuffer(kind) {
+    var len = ac.sampleRate * 3, b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0), last = 0;
+    for (var i = 0; i < len; i++) {
+      var w = Math.random() * 2 - 1;
+      if (kind === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else { d[i] = w; }
+    }
+    return b;
+  }
+  function audioStart() {
+    if (!soundOn) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      master = ac.createGain();
+      master.gain.setValueAtTime(0, ac.currentTime);
+      master.gain.linearRampToValueAtTime(0.5, ac.currentTime + 2.5);
+      master.connect(ac.destination);
+
+      var low = ac.createBufferSource(); low.buffer = noiseBuffer('brown'); low.loop = true;
+      var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 650;
+      var gl = ac.createGain(); gl.gain.value = 0.8;
+      low.connect(lp); lp.connect(gl); gl.connect(master); low.start();
+
+      var air = ac.createBufferSource(); air.buffer = noiseBuffer('white'); air.loop = true;
+      var hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
+      var ga = ac.createGain(); ga.gain.value = 0.02;
+      air.connect(hp); hp.connect(ga); ga.connect(master); air.start();
+      nodes = [low, air];
+
+      strike();
+      scheduleCrackle();
+    } catch (e) {}
+  }
+  function strike() {
+    var src = ac.createBufferSource(); src.buffer = noiseBuffer('white');
+    var bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
+    var t = ac.currentTime;
+    bp.frequency.setValueAtTime(2600, t); bp.frequency.exponentialRampToValueAtTime(700, t + 0.55);
+    var gn = ac.createGain();
+    gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(0.22, t + 0.06);
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    src.connect(bp); bp.connect(gn); gn.connect(ac.destination);
+    src.start(t); src.stop(t + 0.7);
+  }
+  function pop() {
+    var len = Math.floor(ac.sampleRate * (0.008 + Math.random() * 0.03));
+    var b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+    var s = ac.createBufferSource(); s.buffer = b;
+    var hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1200 + Math.random() * 2500;
+    var gn = ac.createGain(); gn.gain.value = 0.05 + Math.random() * 0.12;
+    s.connect(hp); hp.connect(gn); gn.connect(master); s.start();
+  }
+  function scheduleCrackle() {
+    clearTimeout(crackleTimer);
+    crackleTimer = setTimeout(function () {
+      if (!ac || !master || (state !== 'igniting' && state !== 'burning')) return;
+      pop();
+      if (Math.random() < 0.3) setTimeout(function () { if (ac && master && state === 'burning') pop(); }, 40 + Math.random() * 60);
+      scheduleCrackle();
+    }, 200 + Math.random() * 1500);
+  }
+  function audioFade() {
+    clearTimeout(crackleTimer);
+    if (!ac || !master) return;
+    var t = ac.currentTime, m = master, n = nodes;
+    m.gain.cancelScheduledValues(t);
+    m.gain.setValueAtTime(m.gain.value, t);
+    m.gain.linearRampToValueAtTime(0, t + 2.2);
+    setTimeout(function () { n.forEach(function (x) { try { x.stop(); } catch (e) {} }); try { m.disconnect(); } catch (e) {} }, 2500);
+    nodes = []; master = null;
+  }
+
+  /* ---------- drawing ---------- */
+  function sway(t) { return Math.sin(t * 1.3) + 0.5 * Math.sin(t * 2.7 + 1.3) + 0.25 * Math.sin(t * 5.1 + 0.4); }
+  function teardrop(x, y, h, w, sw) {
+    g.beginPath();
+    g.moveTo(x, y + w * 0.25);
+    g.bezierCurveTo(x - w * 0.95, y - h * 0.05, x - w * 0.45, y - h * 0.62, x + sw, y - h);
+    g.bezierCurveTo(x + w * 0.45, y - h * 0.62, x + w * 0.95, y - h * 0.05, x, y + w * 0.25);
+    g.closePath();
+  }
+  function drawFlame(x, y, h, w, sw) {
+    var layers = [
+      { k: 1.0, c0: 'rgba(255,150,40,0.95)', c1: 'rgba(255,110,20,0.7)', c2: 'rgba(255,80,10,0)' },
+      { k: 0.68, c0: 'rgba(255,214,130,1)', c1: 'rgba(255,196,90,0.8)', c2: 'rgba(255,190,80,0)' },
+      { k: 0.38, c0: 'rgba(255,252,232,1)', c1: 'rgba(255,246,210,0.85)', c2: 'rgba(255,240,200,0)' }
+    ];
+    for (var i = 0; i < layers.length; i++) {
+      var L = layers[i], lh = h * L.k, lw = w * L.k, ly = y - (i ? h * 0.02 * i : 0);
+      var gr = g.createLinearGradient(x, ly + lw * 0.25, x + sw * L.k, ly - lh);
+      gr.addColorStop(0, L.c0); gr.addColorStop(0.55, L.c1); gr.addColorStop(1, L.c2);
+      g.fillStyle = gr;
+      teardrop(x, ly, lh, lw, sw * L.k);
+      g.fill();
+    }
+    g.fillStyle = 'rgba(80,130,255,0.42)';
+    g.beginPath(); g.ellipse(x, y + w * 0.04, w * 0.26, w * 0.18, 0, 0, Math.PI * 2); g.fill();
+  }
+  function radial(x, y, r, c0) {
+    var gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, c0); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    return gr;
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.05, (now - (lastFrame || now)) / 1000);
+    lastFrame = now;
+    var t = now / 1000;
+
+    /* state machine */
+    var scale = 0;
+    if (state === 'igniting') {
+      var u = (now - tState) / 1600;
+      if (u >= 1) { setState('burning', now); sessionStart = now; u = 1; }
+      scale = u < 0.25 ? (u / 0.25) * 1.5 : 1.5 - 0.5 * (1 - Math.pow(1 - (u - 0.25) / 0.75, 2));
+    }
+    if (state === 'burning') {
+      scale = 1;
+      var el = now - sessionStart;
+      progress = Math.min(1, el / durMs);
+      var sec = Math.max(0, Math.ceil((durMs - el) / 1000));
+      if (sec !== lastSec) { lastSec = sec; elTime.textContent = fmt(sec); }
+      if (el >= durMs) startDying(now);
+      if (now > nextGust) { gust = 1; nextGust = now + 8000 + Math.random() * 7000; }
+    }
+    if (state === 'dying') {
+      var ud = (now - tState) / 2200;
+      if (ud >= 1) { setState('out', now); tOut = now; elHint.textContent = '고요해졌어요'; elHint.hidden = false; releaseWake(); scale = 0; }
+      else scale = Math.pow(1 - ud, 1.5);
+    }
+    if (state === 'out' && now - tOut > 7000) {
+      setState('idle', now); progress = 0; smoke.length = 0;
+      sceneFadeFrom = now; showIdle();
+    }
+    if (state === 'idle') sceneAlpha = Math.min(1, (now - sceneFadeFrom) / 1200);
+    else sceneAlpha = 1;
+    gust *= Math.pow(0.5, dt / 1.2);
+
+    /* geometry */
+    var cx = W / 2, baseY = H * 0.62;
+    var cw = Math.min(W * 0.15, 58);
+    var fullH = Math.min(H * 0.32, 250);
+    var ch = fullH * (1 - 0.42 * progress);
+    var topY = baseY - ch;
+    var wickH = cw * 0.3;
+    var bend = cw * 0.04;
+    var tipX = cx + bend, tipY = topY - wickH;
+    var fh = Math.min(H * 0.11, 86);
+    var flick = 1 + 0.04 * Math.sin(t * 7.3) + 0.03 * Math.sin(t * 11.1 + 2);
+    var fHgt = fh * scale * flick;
+    var fWid = fh * 0.36 * Math.pow(scale, 0.6);
+    var sw = (sway(t) * fWid * 0.14 + gust * fWid * 0.5) * AMP * (state === 'dying' ? 1.8 : 1);
+    var fy = topY - wickH * 0.55;
+    var lit = Math.min(1, scale);
+
+    /* background */
+    g.globalAlpha = 1;
+    g.fillStyle = '#0b0a09';
+    g.fillRect(0, 0, W, H);
+    g.globalAlpha = sceneAlpha;
+
+    if (lit > 0.01) {
+      var R = Math.max(W, H) * 0.6;
+      var gl = (0.9 + 0.1 * Math.sin(t * 6.1 + 1)) * lit;
+      g.fillStyle = radial(cx, fy - fHgt * 0.4, R, 'rgba(255,150,60,' + (0.2 * gl).toFixed(3) + ')');
+      g.fillRect(0, 0, W, H);
+    }
+
+    /* dish */
+    var drx = cw * 1.6, dry = cw * 0.4;
+    g.fillStyle = '#231e1a';
+    g.beginPath(); g.ellipse(cx, baseY + dry * 0.35, drx, dry, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#2f2823';
+    g.beginPath(); g.ellipse(cx, baseY, drx, dry, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#17130f';
+    g.beginPath(); g.ellipse(cx, baseY, drx * 0.82, dry * 0.74, 0, 0, Math.PI * 2); g.fill();
+
+    /* candle body */
+    var bodyG = g.createLinearGradient(cx - cw / 2, 0, cx + cw / 2, 0);
+    bodyG.addColorStop(0, '#463c30'); bodyG.addColorStop(0.35, '#cdbfa5');
+    bodyG.addColorStop(0.7, '#9d8f78'); bodyG.addColorStop(1, '#383026');
+    g.fillStyle = bodyG;
+    g.fillRect(cx - cw / 2, topY, cw, baseY - topY);
+    g.beginPath(); g.ellipse(cx, baseY, cw / 2, cw * 0.14, 0, 0, Math.PI * 2); g.fill();
+    var ery = cw * 0.15;
+    g.fillStyle = '#e8dcc2';
+    g.beginPath(); g.ellipse(cx, topY, cw / 2, ery, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#b79f78';
+    g.beginPath(); g.ellipse(cx, topY, cw * 0.3, ery * 0.6, 0, 0, Math.PI * 2); g.fill();
+    if (lit > 0.01) {
+      g.fillStyle = radial(cx, topY, cw * 0.6, 'rgba(255,200,110,' + (0.75 * lit).toFixed(3) + ')');
+      g.beginPath(); g.ellipse(cx, topY, cw / 2, ery, 0, 0, Math.PI * 2); g.fill();
+    }
+
+    /* wick */
+    g.strokeStyle = '#1a1512'; g.lineWidth = Math.max(2, cw * 0.045); g.lineCap = 'round';
+    g.beginPath(); g.moveTo(cx, topY); g.lineTo(tipX, tipY); g.stroke();
+
+    /* ember after the flame goes out */
+    if (state === 'dying' || state === 'out') {
+      var ea = state === 'out' ? Math.max(0, 1 - (now - tOut) / 4500) : 1;
+      if (ea > 0.01) {
+        ea *= 0.8 + 0.2 * Math.sin(t * 4);
+        g.fillStyle = radial(tipX, tipY, 7, 'rgba(255,90,40,' + ea.toFixed(3) + ')');
+        g.fillRect(tipX - 8, tipY - 8, 16, 16);
+        g.fillStyle = 'rgba(255,120,60,' + ea.toFixed(3) + ')';
+        g.beginPath(); g.arc(tipX, tipY, 1.8, 0, Math.PI * 2); g.fill();
+      }
+    }
+
+    /* flame */
+    if (scale > 0.01) {
+      drawFlame(tipX, fy, fHgt, fWid, sw);
+      g.save(); g.globalCompositeOperation = 'lighter';
+      g.fillStyle = radial(tipX + sw * 0.3, fy - fHgt * 0.4, Math.max(8, fHgt * 1.7), 'rgba(255,170,70,' + (0.32 * Math.min(1, scale)).toFixed(3) + ')');
+      g.fillRect(0, 0, W, H);
+      g.restore();
+    }
+
+    /* smoke */
+    if (state === 'out') {
+      var us = Math.min(1, (now - tOut) / 6000);
+      var rate = 30 * (1 - us);
+      var n = rate * dt + (Math.random() < (rate * dt) % 1 ? 1 : 0);
+      for (var k = 0; k < Math.floor(n); k++) {
+        if (smoke.length < 160) smoke.push({
+          x: tipX + (Math.random() - 0.5) * 2, y: tipY, age: 0,
+          life: 3.5 + Math.random() * 2, vy: -(28 + Math.random() * 24) * (H / 800),
+          vx: (Math.random() - 0.5) * 5, seed: Math.random() * 10
+        });
+      }
+    }
+    for (var i = smoke.length - 1; i >= 0; i--) {
+      var p = smoke[i];
+      p.age += dt;
+      if (p.age >= p.life) { smoke.splice(i, 1); continue; }
+      p.x += (p.vx + Math.sin(p.age * 1.6 + p.seed) * 9 * AMP) * dt;
+      p.y += p.vy * dt;
+      p.vy *= (1 - 0.15 * dt);
+      var f = p.age / p.life;
+      var a = 0.16 * Math.min(1, p.age / 0.5) * (1 - f);
+      var r = 4 + f * 30;
+      g.fillStyle = radial(p.x, p.y, r, 'rgba(205,205,205,' + a.toFixed(3) + ')');
+      g.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+    }
+    g.globalAlpha = 1;
+  }
+  requestAnimationFrame(frame);
+  try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js'); } catch (e) {}
+})();
+</script>
+</body>
+</html>
