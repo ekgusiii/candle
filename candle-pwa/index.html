@@ -52,11 +52,24 @@
     bottom: calc(env(safe-area-inset-bottom) + 28px);
     display: flex; flex-direction: column; align-items: center; gap: 14px;
   }
-  #pill {
+  .lens { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .seg { display: flex; gap: 4px; padding: 4px; background: var(--chip); border-radius: 999px; }
+  .seg button {
     font: 400 14px var(--font); color: var(--ink-dim);
-    background: var(--chip); border: 0; border-radius: 999px; padding: 11px 20px; cursor: pointer;
+    background: none; border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer;
   }
-  #pill b { color: var(--amber); font-weight: 500; margin: 0 2px 0 4px; }
+  .seg button[aria-checked="true"] { color: var(--amber); background: #2a241d; font-weight: 500; }
+  .custom { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-dim); }
+  #customMin {
+    width: 64px; height: 36px; text-align: center;
+    font: 500 16px var(--font); color: var(--amber); font-variant-numeric: tabular-nums;
+    background: var(--chip); border: 1px solid #2c2620; border-radius: 10px;
+    -moz-appearance: textfield; appearance: textfield;
+  }
+  #customMin::-webkit-inner-spin-button, #customMin::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  #customMin { -webkit-user-select: text; user-select: text; }
+  #customMin:focus { outline: none; border-color: var(--amber); }
+  .custom small { font-size: 12px; opacity: .7; }
   #start {
     width: 100%; max-width: 420px; height: 54px;
     font: 500 16px var(--font); color: var(--amber-ink);
@@ -83,7 +96,18 @@
   </header>
 
   <div class="panel" id="idleUI">
-    <button id="pill" type="button">세션 길이<b id="lenText">1분</b>›</button>
+    <div class="lens">
+      <div class="seg" role="radiogroup" aria-label="향 피우는 시간">
+        <button type="button" role="radio" data-min="1">1분</button>
+        <button type="button" role="radio" data-min="3">3분</button>
+        <button type="button" role="radio" data-min="10">10분</button>
+        <button type="button" role="radio" data-min="custom">직접</button>
+      </div>
+      <label class="custom" id="customRow" hidden>
+        <input id="customMin" type="number" inputmode="numeric" min="1" max="60" step="1" value="5" aria-label="분 직접 입력">
+        분 <small>(1–60)</small>
+      </label>
+    </div>
     <button id="start" type="button">불 켜기</button>
   </div>
 
@@ -103,8 +127,9 @@
   var elTime = document.getElementById('time');
   var elHint = document.getElementById('hint');
   var elStop = document.getElementById('stop');
-  var elPill = document.getElementById('pill');
-  var elLen = document.getElementById('lenText');
+  var segBtns = Array.prototype.slice.call(document.querySelectorAll('.seg button'));
+  var elCustomRow = document.getElementById('customRow');
+  var elCustom = document.getElementById('customMin');
   var elStart = document.getElementById('start');
   var elSound = document.getElementById('sound');
 
@@ -112,15 +137,27 @@
   var AMP = reduce ? 0.3 : 1;
 
   /* ---------- settings ---------- */
-  var LENS = [1, 3, 5, 10];
-  var li = 0, soundOn = true;
+  var PRESETS = [1, 3, 10];
+  var choice = '1', customMin = 5, soundOn = true;   // choice: '1' | '3' | '10' | 'custom'
+  function clampMin(v) { v = Math.round(Number(v)); return isFinite(v) ? Math.max(1, Math.min(60, v)) : null; }
   try {
-    var s1 = parseInt(localStorage.getItem('candle.li'), 10);
-    if (s1 >= 0 && s1 < LENS.length) li = s1;
+    var sc = localStorage.getItem('candle.choice'), sm = clampMin(localStorage.getItem('candle.custom'));
+    if (sm) customMin = sm;
+    if (sc === 'custom' || PRESETS.indexOf(Number(sc)) >= 0) choice = sc;
+    else {                                            // migrate the old cycling setting
+      var old = [1, 3, 5, 10][parseInt(localStorage.getItem('candle.li'), 10)];
+      if (old === 5) { choice = 'custom'; customMin = 5; } else if (old) choice = String(old);
+    }
     if (localStorage.getItem('candle.sound') === '0') soundOn = false;
   } catch (e) {}
+  function minutes() { return choice === 'custom' ? customMin : Number(choice); }
+  function saveLen() {
+    try { localStorage.setItem('candle.choice', choice); localStorage.setItem('candle.custom', String(customMin)); } catch (e) {}
+  }
   function renderSettings() {
-    elLen.textContent = LENS[li] + '분';
+    segBtns.forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-min') === choice)); });
+    elCustomRow.hidden = choice !== 'custom';
+    if (document.activeElement !== elCustom) elCustom.value = customMin;
     elSound.textContent = soundOn ? '소리 켬' : '소리 끔';
     elSound.setAttribute('aria-pressed', String(soundOn));
   }
@@ -153,10 +190,10 @@
 
   function begin() {
     var now = performance.now();
-    durMs = LENS[li] * 60000;
+    commitCustom(); durMs = minutes() * 60000;
     progress = 0; clearSmoke(); gust = 0; nextGust = now + 6000;
     elTime.hidden = false; elStop.hidden = false;
-    elTime.textContent = fmt(LENS[li] * 60);
+    elTime.textContent = fmt(minutes() * 60);
     elHint.textContent = '연기를 바라보세요';
     showRun();
     audioStart();
@@ -173,11 +210,26 @@
 
   elStart.addEventListener('click', begin);
   elStop.addEventListener('click', function () { startDying(performance.now()); });
-  elPill.addEventListener('click', function () {
-    li = (li + 1) % LENS.length;
-    try { localStorage.setItem('candle.li', String(li)); } catch (e) {}
-    renderSettings();
+  segBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      choice = b.getAttribute('data-min');
+      saveLen(); renderSettings();
+      if (choice === 'custom') { elCustom.focus(); elCustom.select(); }
+    });
   });
+  function commitCustom() {
+    var v = clampMin(elCustom.value);
+    if (v) customMin = v;
+    elCustom.value = customMin;
+    saveLen();
+  }
+  elCustom.addEventListener('input', function () {
+    var v = clampMin(elCustom.value);
+    if (v && String(v) === elCustom.value.trim()) { customMin = v; saveLen(); }
+  });
+  elCustom.addEventListener('change', commitCustom);
+  elCustom.addEventListener('blur', commitCustom);
+  elCustom.addEventListener('keydown', function (e) { if (e.key === 'Enter') elCustom.blur(); });
   elSound.addEventListener('click', function () {
     soundOn = !soundOn;
     try { localStorage.setItem('candle.sound', soundOn ? '1' : '0'); } catch (e) {}
@@ -473,7 +525,7 @@
 
     /* geometry */
     var S = Math.max(0.6, Math.min(1.4, H / 800));
-    var cx = W / 2, baseY = H * 0.8;
+    var cx = W / 2, baseY = Math.min(H * 0.8, H - 200);
     var bw = Math.min(W * 0.5, 210 * S);
     var stW = Math.max(3, 4.6 * S);
     var fullLen = Math.min(H * 0.4, 340);
