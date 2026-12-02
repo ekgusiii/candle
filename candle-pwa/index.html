@@ -410,50 +410,49 @@
     for (var j = 0; j < 13; j++) { var b = 0.95 - j * 0.12; bokeh.push({ ax: 1, a: b, ph: j * 2.3 }); }
   })();
 
-  /* smoke: a few strands, each a chain of points advected by a curl-noise field */
+  /* smoke: a few strands that start together at the ember and drift slightly apart upward */
   var strands = [
     { pts: [], seed: 0.0, w: 1.0, acc: 0 },
-    { pts: [], seed: 2.3, w: 0.75, acc: 0 },
-    { pts: [], seed: 4.9, w: 0.45, acc: 0 }
+    { pts: [], seed: 0.35, w: 0.6, acc: 0 },
+    { pts: [], seed: 0.8, w: 0.35, acc: 0 }
   ];
-  function psi(x, y, t, s) {
-    return 26 * Math.sin(x * 0.021 + t * 0.33 + s) * Math.sin(y * 0.017 - t * 0.47 + s * 1.3)
-         + 13 * Math.sin(x * 0.045 - t * 0.58 + s * 2.1) * Math.sin(y * 0.039 + t * 0.41 + s * 0.7)
-         + 5 * Math.sin(x * 0.09 + y * 0.07 + t * 0.9 + s * 3.0);
-  }
   function clearSmoke() { for (var i = 0; i < strands.length; i++) { strands[i].pts.length = 0; strands[i].acc = 0; } }
 
+  /* Each strand is a chain of points; a point's height comes from its age and its sideways
+     offset from a smooth function of (age, time), so the chain is always one continuous,
+     gently swaying line from the ember upward. */
+  var SMOKE_LIFE = 7.5, wind = 0;
   function stepSmoke(dt, t, emit, ox, oy, cx, S) {
-    var LIFE = 6.2, RATE = 42, E = 1.2, K = 70 * AMP;
+    var RATE = 36, V0 = 62 * S, KD = 0.06;
+    var AMPS = [1, 1.15, 0.85];
+    /* gusts bend the whole column smoothly instead of kicking single points */
+    wind += ((gust * 34 + sway(t * 0.5) * 3) * S * AMP - wind) * Math.min(1, dt * 1.2);
     for (var si = 0; si < strands.length; si++) {
-      var st = strands[si], P = st.pts;
-      st.acc += emit * RATE * dt;
+      var st = strands[si], P = st.pts, sd = st.seed;
+      /* constant spacing; a weak plume is drawn fainter instead of sparser */
+      st.acc += (emit > 0.01 ? RATE : 0) * dt;
       while (st.acc >= 1) {
         st.acc -= 1;
-        P.push({
-          x: ox + (Math.random() - 0.5) * 0.6, y: oy, age: 0,
-          vx: (sway(t + si * 0.4) * 4 + gust * 34) * S * AMP,
-          vy: -(60 + si * 6) * S
-        });
+        P.push({ x0: ox, y0: oy, age: 0, dx: 0, e: emit, x: ox, y: oy });
       }
-      while (P.length && P[0].age >= LIFE) P.shift();
+      while (P.length && P[0].age >= SMOKE_LIFE) P.shift();
       for (var i = 0; i < P.length; i++) {
         var p = P[i];
         p.age += dt;
-        var tf = smooth(0.45, 2.6, p.age);
-        var nx = (p.x - cx) / S, ny = p.y / S;
-        var cvx = (psi(nx, ny + E, t, st.seed) - psi(nx, ny - E, t, st.seed)) / (2 * E);
-        var cvy = -(psi(nx + E, ny, t, st.seed) - psi(nx - E, ny, t, st.seed)) / (2 * E);
-        p.x += (p.vx + cvx * K * tf * S) * dt;
-        p.y += (p.vy + cvy * K * 0.55 * tf * S) * dt;
-        p.vy *= (1 - 0.1 * dt);
-        p.vx *= (1 - 0.6 * dt);
+        p.dx += wind * smooth(0, 1.5, p.age) * dt;
+        var a = p.age;
+        var A = (1.5 + 30 * smooth(0.2, 5, a)) * S * AMP * AMPS[si];
+        var lat = 0.6 * Math.sin(0.85 * a - 0.5 * t + sd)
+                + 0.35 * Math.sin(1.7 * a - 0.83 * t + 1.7 + sd * 1.6)
+                + 0.18 * Math.sin(3.1 * a - 1.3 * t + 0.4 + sd * 2.3);
+        p.x = p.x0 + p.dx + A * lat;
+        p.y = p.y0 - V0 * (1 - Math.exp(-KD * a)) / KD;
       }
     }
   }
 
   function drawSmoke(S) {
-    var LIFE = 6.2, BRK = 46 * S;
+    var LIFE = SMOKE_LIFE, topY = 50, fadeH = 120 * S;   // fade out softly below the title
     g.save();
     g.globalCompositeOperation = 'lighter';
     g.lineCap = 'butt'; g.lineJoin = 'round';
@@ -461,7 +460,7 @@
       for (var si = 0; si < strands.length; si++) {
         var st = strands[si], P = st.pts;
         for (var i = P.length - 1; i > 0; i -= 3) {
-          var p = P[i], f = p.age / LIFE, fin = Math.min(1, p.age / 0.03);
+          var p = P[i], f = p.age / LIFE, fin = Math.min(1, p.age / 0.03) * p.e * smooth(topY, topY + fadeH, p.y);
           var a, w;
           if (pass === 0) { a = 0.03 * st.w * (1 - f) * fin; w = (6 + f * 40) * S; g.strokeStyle = 'rgba(150,168,205,' + a.toFixed(3) + ')'; }
           else if (pass === 1) { a = 0.06 * st.w * Math.pow(1 - f, 1.2) * fin; w = (2.5 + f * 16) * S; g.strokeStyle = 'rgba(190,202,228,' + a.toFixed(3) + ')'; }
@@ -469,13 +468,8 @@
           if (a < 0.002) continue;
           g.lineWidth = w;
           g.beginPath(); g.moveTo(p.x, p.y);
-          var drawn = 0;
-          for (var k = 1; k <= 3 && i - k >= 0; k++) {
-            var q = P[i - k], r = P[i - k + 1];
-            if (Math.abs(q.x - r.x) + Math.abs(q.y - r.y) > BRK) break;
-            g.lineTo(q.x, q.y); drawn++;
-          }
-          if (drawn) g.stroke();
+          for (var k = 1; k <= 3 && i - k >= 0; k++) g.lineTo(P[i - k].x, P[i - k].y);
+          g.stroke();
         }
       }
     }
