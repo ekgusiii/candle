@@ -529,6 +529,7 @@
   });
   var LAY = { top: 0, bot: 0, wref: 0, ay: 0 };
   function layout() {
+    if (!SCENES) return;                         // resize() runs once before the scene list exists
     var top = stageTop, bot = stageBot, hs = Math.max(80, bot - top), m = hs * STAGE_PAD;
     var wref = Math.min(Math.max(W * BODY_W, BODY_MIN), W * 0.9);
     var ay = H * ANCHOR_Y;                       // the anchor never moves
