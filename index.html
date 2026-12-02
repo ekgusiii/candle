@@ -621,19 +621,27 @@
      Photos (880x1168, 3:4) of an empty censer with ash. The incense never moves: it always stands
      at a fixed screen anchor, and each photo is shifted / scaled so its ash point lands there.
        anchor:   where the incense stands in the ash, as fractions of the image (x, y)
-       scale:    photo size, relative to the ceramic bowl, so all rims look about the same width
+       body:     [widest censer-body width in image px, its height as a fraction of the image];
+                 every photo is scaled so this width equals BODY_REF on screen (brass censer = reference)
        rimRx/rimY: rim half-width and height in the image (for the warm light it catches)
        edge:     photo side-edge colours top to bottom, used to fill the screen around it seamlessly
      The first entry is the default; the choice is not remembered between visits. */
   var SCENES = [
-    { id: 4, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', anchor: [0.498, 0.704], scale: 1.0,  rimRx: 0.355, rimY: 0.66,  edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
-    { id: 1, name: '황동 향로',   src: 'assets/scenes/scene-1.png', anchor: [0.506, 0.735], scale: 1.52, rimRx: 0.233, rimY: 0.722, edge: [[11,0,0],[14,0,0],[16,0,0],[17,1,1],[17,0,0],[14,0,0],[13,0,0],[15,0,0],[21,1,0]] },
-    { id: 2, name: '검은 철 향로', src: 'assets/scenes/scene-2.png', anchor: [0.508, 0.619], scale: 0.96, rimRx: 0.37,  rimY: 0.6,   edge: [[9,0,1],[12,0,0],[16,0,0],[13,0,0],[11,0,0],[11,0,0],[12,0,0],[25,3,0],[22,2,0]] },
-    { id: 3, name: '청동 향로',   src: 'assets/scenes/scene-3.png', anchor: [0.497, 0.464], scale: 1.0,  rimRx: 0.29,  rimY: 0.462, edge: [[16,6,2],[16,6,3],[18,7,3],[20,7,3],[17,7,3],[17,7,3],[21,9,4],[32,14,7],[30,13,7]] }
+    { id: 4, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', anchor: [0.498, 0.704], body: [620, 0.651], rimRx: 0.355, rimY: 0.66,  edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
+    { id: 1, name: '황동 향로',   src: 'assets/scenes/scene-1.png', anchor: [0.506, 0.735], body: [436, 0.805], rimRx: 0.233, rimY: 0.722, edge: [[11,0,0],[14,0,0],[16,0,0],[17,1,1],[17,0,0],[14,0,0],[13,0,0],[15,0,0],[21,1,0]] },
+    { id: 2, name: '검은 철 향로', src: 'assets/scenes/scene-2.png', anchor: [0.508, 0.619], body: [660, 0.693], rimRx: 0.37,  rimY: 0.6,   edge: [[9,0,1],[12,0,0],[16,0,0],[13,0,0],[11,0,0],[11,0,0],[12,0,0],[25,3,0],[22,2,0]] },
+    { id: 3, name: '청동 향로',   src: 'assets/scenes/scene-3.png', anchor: [0.497, 0.464], body: [612, 0.634], rimRx: 0.29,  rimY: 0.462, edge: [[16,6,2],[16,6,3],[18,7,3],[20,7,3],[17,7,3],[17,7,3],[21,9,4],[32,14,7],[30,13,7]] }
   ];
   /* fixed screen anchor for the incense (horizontal centre, ~62% down) */
-  function anchorX() { return W / 2; }
-  function anchorY() { return H * 0.62; }
+  /* fixed layout, as fractions of the screen (measured from the brass censer, scene-1):
+     ANCHOR = where the incense meets the ash; BODY_REF = on-screen width of the censer body,
+     min(width * w, height * h) so it holds on phones and wide windows alike */
+  var ANCHOR = [0.5, 0.62];
+  var BODY_REF = { w: 0.4667, h: 0.2334 };
+  var DEBUG = /[?&]debug=1\b/.test(location.search);
+  function anchorX() { return W * ANCHOR[0]; }
+  function anchorY() { return H * ANCHOR[1]; }
+  function bodyRef() { return Math.min(W * BODY_REF.w, H * BODY_REF.h); }
   var IMG_W = 880, IMG_H = 1168;
   /* preload every photo and keep a copy with feathered edges, so it melts into the fill colour */
   SCENES.forEach(function (sc) {
@@ -677,10 +685,9 @@
   });
   renderScenes();
 
-  /* where a scene sits on screen: its ash point on the fixed anchor, sized by its scale */
+  /* where a scene sits on screen: body width = BODY_REF, ash point exactly on the anchor */
   function sceneBox(sc) {
-    var rimPx = Math.min(W * 0.22, H * 0.11);             // on-screen rim half-width of the reference bowl
-    var sk = rimPx / (SCENES[0].rimRx * IMG_W) * sc.scale;
+    var sk = bodyRef() / sc.body[0];
     var iw = IMG_W * sk, ih = IMG_H * sk;
     return { x: anchorX() - sc.anchor[0] * iw, y: anchorY() - sc.anchor[1] * ih, w: iw, h: ih };
   }
@@ -1039,6 +1046,14 @@
     }
     stepSparks(dt, cx, tipY + ashH - stW * 0.3, S, burnt && lit > 0.05);
     g.globalAlpha = 1;
+    if (DEBUG) {   /* ?debug=1: anchor crosshair + body-width guide at the current scene's widest row */
+      var bw = bodyRef(), by = boxB.y + scB.body[1] * boxB.h;
+      g.save(); g.lineWidth = 1; g.strokeStyle = 'rgba(0,255,140,0.9)';
+      g.beginPath(); g.moveTo(cx - 24, stickBase); g.lineTo(cx + 24, stickBase); g.moveTo(cx, stickBase - 24); g.lineTo(cx, stickBase + 24);
+      g.moveTo(cx - bw / 2, by); g.lineTo(cx + bw / 2, by);
+      g.moveTo(cx - bw / 2, by - 8); g.lineTo(cx - bw / 2, by + 8); g.moveTo(cx + bw / 2, by - 8); g.lineTo(cx + bw / 2, by + 8);
+      g.stroke(); g.restore();
+    }
   }
   requestAnimationFrame(frame);
   try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js'); } catch (e) {}
