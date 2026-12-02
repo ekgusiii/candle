@@ -37,6 +37,7 @@
   body { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
   #app { position: relative; height: 100%; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #smoke { pointer-events: none; }
 
   header {
     position: absolute; left: 0; right: 0;
@@ -102,6 +103,7 @@
 <body>
 <div id="app">
   <canvas id="cv" aria-label="피어오르는 향"></canvas>
+  <canvas id="smoke" aria-hidden="true"></canvas>
 
   <header>
     <h1>촛불</h1>
@@ -162,6 +164,8 @@
   var REMAINING_RATIO = 0.11;
   /* how strongly the ember / smoke react to the background sound (0 = off, 1 = default) */
   var REACTIVITY = 1.0;
+  /* smoke look: overall opacity, column width, how strongly it curls and breaks up (1 = default) */
+  var SMOKE_INTENSITY = 1.0, SMOKE_WIDTH = 1.0, SMOKE_TURBULENCE = 1.0;
 
   /* ---------- settings ---------- */
   var PRESETS = [1, 3, 10];
@@ -478,6 +482,139 @@
     var ka = now - react.kickT;
     react.kick = react.kickA * Math.exp(-ka / 90) * Math.cos(ka / 120 * Math.PI * 2);
     react.wob = react.wobA * (fa < 0 ? 0 : Math.exp(-fa / 260));
+  }
+
+  /* ---------- realistic smoke (WebGL) ----------
+     Laminar thread: a crisp 1-2 px line drawn on the 2D canvas just above the ember.
+     Above a slowly wandering transition height a fragment shader takes over: domain-warped fbm
+     flowing upward, curl-like sideways displacement that grows with height, ridged-noise
+     filaments (bright ribbon edges), low-frequency density patches, warm-to-cool colour and a
+     misty fade at the top. Both parts share smokeCenter(), so the column is one continuous body.
+     Falls back to the 2D strand smoke if WebGL is unavailable. */
+  var RISE = 55;                                   // px/s, how fast smoke features travel up
+  var smokeCv = document.getElementById('smoke');
+  var GLS = null;
+  function smoothJS(a, b, v) { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }
+  function smokeCenter(h, T, wind, trans) {
+    var gg = smoothJS(trans * 0.5, trans * 2.2, h), hn = h / 300;
+    return wind * Math.pow(Math.max(hn, 0), 1.6) * 40 + gg * hn * (14 * Math.sin(0.011 * h - 0.55 * T) + 6 * Math.sin(0.027 * h - 0.9 * T + 1.3));
+  }
+  (function initGL() {
+    var gl = null;
+    try { gl = smokeCv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false, depth: false }); } catch (e) {}
+    if (!gl) { smokeCv.style.display = 'none'; return; }
+    var VS = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
+    var FS = [
+      'precision mediump float;',
+      'uniform vec2 uRes; uniform float uRS; uniform vec2 uEmber;',
+      'uniform float uTime, uWind, uTrans, uTop, uI, uW, uTurb, uFront, uCut, uPuffH, uPuffA, uWispH, uWispSide, uWispA;',
+      'float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
+      'float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);',
+      '  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y); }',
+      'float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int k = 0; k < 4; k++) { v += a * noise(p); p = p * 2.03 + vec2(17.1, 9.2); a *= 0.5; } return v; }',
+      'float center(float h){ float g = smoothstep(uTrans * 0.5, uTrans * 2.2, h); float hn = h / 300.0;',
+      '  return uWind * pow(max(hn, 0.0), 1.6) * 40.0 + g * hn * (14.0 * sin(0.011 * h - 0.55 * uTime) + 6.0 * sin(0.027 * h - 0.9 * uTime + 1.3)); }',
+      'void main(){',
+      '  vec2 css = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRS;',
+      '  float h = uEmber.y - css.y;',
+      '  float L = max(60.0, uEmber.y - uTop);',
+      '  if (h < 0.0 || h > L + 20.0) { gl_FragColor = vec4(0.0); return; }',
+      '  float tn = clamp(h / L, 0.0, 1.0);',
+      '  float tw = clamp(h / max(L, 280.0), 0.0, 1.0);',   /* growth measured on at least a 280 px column */
+      '  float dx0 = css.x - uEmber.x - center(h);',
+      '  float puff = uPuffA * exp(-pow((h - uPuffH) / 45.0, 2.0));',
+      '  float wdt = uW * (0.9 + 30.0 * pow(tw, 1.3)) * (1.0 + 0.9 * puff);',
+      '  if (abs(dx0) > wdt * 4.0 + 40.0 + 70.0 * tw) { gl_FragColor = vec4(0.0); return; }',
+      '  vec2 uv = vec2(dx0, h) / 55.0; uv.y -= uTime;',
+      '  float g = smoothstep(uTrans * 0.7, uTrans * 2.5, h) * uTurb;',
+      '  vec2 w1 = vec2(fbm(uv * 0.9), fbm(uv * 0.9 + vec2(5.2, 1.3)));',
+      '  vec2 w2 = vec2(fbm(uv * 1.7 + 3.0 * w1 + vec2(1.7, 9.2) + uTime * 0.05), fbm(uv * 1.7 + 3.0 * w1 + vec2(8.3, 2.8)));',
+      '  float dx = dx0 + g * (w2.x - 0.5) * (14.0 + 70.0 * tw);',
+      '  float core = exp(-dx * dx / (2.0 * wdt * wdt));',
+      '  float r = 1.0 - abs(2.0 * fbm(vec2(dx / (wdt * 1.3 + 2.0), h / 38.0 - uTime * 1.45) + 2.2 * w2) - 1.0);',
+      '  float fil = pow(r, 6.0);',
+      '  float dens = mix(1.0, 0.08 + 2.4 * fil, g);',
+      '  float n2 = smoothstep(0.25, 0.8, fbm(uv * 0.45 + vec2(3.1, 7.7) - vec2(0.0, uTime * 0.2)));',
+      '  dens *= mix(1.0, 0.25 + 1.0 * n2, g);',
+      '  float a = core * dens * (1.0 + 0.6 * puff);',
+      /* detached wisp: a thin strand peeling off to one side */
+      '  float band = exp(-pow((h - uWispH) / 50.0, 2.0));',
+      '  float dxw = dx0 - uWispSide * (6.0 + 0.32 * max(0.0, h - uTrans));',
+      '  float ww = 2.0 + 7.0 * tw;',
+      '  a += exp(-dxw * dxw / (2.0 * ww * ww)) * band * uWispA * (0.4 + 1.2 * fil);',
+      '  a *= smoothstep(uTrans * 0.6, uTrans * 0.95, h);',
+      '  a *= pow(1.0 - tn, 0.9) * (1.0 - smoothstep(0.62, 1.0, tn));',
+      '  a *= smoothstep(uCut, uCut + 25.0, h) * (1.0 - smoothstep(uFront - 50.0, uFront, h));',
+      '  a *= mix(0.55, 0.2, sqrt(tw)) * uI;',
+      '  a = clamp(a, 0.0, 0.6);',
+      '  vec3 col = mix(vec3(1.0, 0.8, 0.58), vec3(0.77, 0.81, 0.87), smoothstep(0.0, 0.3, tn)) + fil * 0.07;',
+      '  gl_FragColor = vec4(col * a, a);',
+      '}'
+    ].join('\n');
+    function sh(type, src) { var o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
+    try {
+      var pr = gl.createProgram();
+      gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+      gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+      gl.useProgram(pr);
+      var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      var loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      var U = {};
+      ['uRes', 'uRS', 'uEmber', 'uTime', 'uWind', 'uTrans', 'uTop', 'uI', 'uW', 'uTurb', 'uFront', 'uCut', 'uPuffH', 'uPuffA', 'uWispH', 'uWispSide', 'uWispA']
+        .forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
+      GLS = { gl: gl, U: U, rs: 0, w: 0, h: 0, dirty: false };
+      smokeCv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); GLS = null; smokeCv.style.display = 'none'; });
+    } catch (e) { GLS = null; smokeCv.style.display = 'none'; }
+  })();
+
+  /* smoke life cycle + events (shared by both renderers) */
+  var sm = { T0: performance.now(), front: 0, frontT: -1, cutT: -1, puffT: -1e9, puffA: 0, wispT: -1e9, wispSide: 1, nextWisp: 6, lastState: 'idle', lastFlashT: -1e9 };
+  function renderSmokeGL(now, T, ex, ey, topY, emitOn, windN, trans, L, S) {
+    var gl = GLS.gl, U = GLS.U;
+    var rs = Math.max(0.5, Math.min(window.devicePixelRatio || 1, 2) * 0.5);          // render scale (css px -> canvas px)
+    var cw = Math.round(W * rs), ch = Math.round(H * rs);
+    if (cw !== GLS.w || ch !== GLS.h) { smokeCv.width = cw; smokeCv.height = ch; GLS.w = cw; GLS.h = ch; gl.viewport(0, 0, cw, ch); }
+    var front = sm.frontT >= 0 ? RISE * (T - sm.frontT) : 1e5;
+    var cut = sm.cutT >= 0 ? RISE * (T - sm.cutT) : 0;
+    var visible = emitOn || (sm.cutT >= 0 && cut < L + 40);
+    if (!visible || document.hidden) { if (GLS.dirty) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); GLS.dirty = false; } return; }
+    var pa = sm.puffA * Math.exp(-(T - sm.puffT) / 2.5);
+    var wa = Math.max(0, Math.min(1, (T - sm.wispT) / 0.8)) * Math.max(0, 1 - (T - sm.wispT) / 4.5);
+    gl.uniform2f(U.uRes, cw, ch); gl.uniform1f(U.uRS, rs); gl.uniform2f(U.uEmber, ex, ey);
+    gl.uniform1f(U.uTime, T); gl.uniform1f(U.uWind, windN); gl.uniform1f(U.uTrans, trans); gl.uniform1f(U.uTop, topY);
+    gl.uniform1f(U.uI, SMOKE_INTENSITY); gl.uniform1f(U.uW, SMOKE_WIDTH * S); gl.uniform1f(U.uTurb, SMOKE_TURBULENCE * AMP);
+    gl.uniform1f(U.uFront, front); gl.uniform1f(U.uCut, cut);
+    gl.uniform1f(U.uPuffH, RISE * (T - sm.puffT)); gl.uniform1f(U.uPuffA, pa * REACTIVITY);
+    gl.uniform1f(U.uWispH, trans + RISE * (T - sm.wispT)); gl.uniform1f(U.uWispSide, sm.wispSide); gl.uniform1f(U.uWispA, wa);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    GLS.dirty = true;
+  }
+  /* crisp laminar thread right above the ember (2D canvas), fading into the shader body */
+  function drawLaminar(T, ex, ey, emitOn, windN, trans, S) {
+    var front = sm.frontT >= 0 ? RISE * (T - sm.frontT) : 1e5;
+    var cut = sm.cutT >= 0 ? RISE * (T - sm.cutT) : 0;
+    var top = Math.min(trans * 1.05, front);
+    if (top <= cut + 2) return;
+    var pa = sm.puffA * Math.exp(-(T - sm.puffT) / 2.5) * REACTIVITY, ph = RISE * (T - sm.puffT);
+    var h0 = Math.max(0, cut), puff = pa * Math.exp(-Math.pow((trans * 0.5 - ph) / 45, 2));
+    g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'butt'; g.lineJoin = 'round';
+    for (var pass = 0; pass < 2; pass++) {
+      var A = (pass ? 0.3 : 0.12) * SMOKE_INTENSITY * (1 + 0.5 * puff);
+      var gr = g.createLinearGradient(0, ey - h0, 0, ey - top);
+      gr.addColorStop(0, 'rgba(255,215,170,' + (A * 0.6).toFixed(3) + ')');
+      gr.addColorStop(Math.min(0.99, 0.7 * trans / Math.max(1, top - h0)), 'rgba(225,212,205,' + A.toFixed(3) + ')');
+      gr.addColorStop(1, 'rgba(205,210,222,0)');
+      g.strokeStyle = gr;
+      g.lineWidth = (pass ? 0.7 : 1.7) * Math.max(1, S) * SMOKE_WIDTH * (1 + 1.2 * puff);
+      g.beginPath();
+      g.moveTo(ex + smokeCenter(h0, T, windN, trans), ey - h0);
+      for (var h = h0 + 3; h <= top; h += 3) g.lineTo(ex + smokeCenter(h, T, windN, trans), ey - h);
+      g.stroke();
+    }
+    g.restore();
   }
 
   /* ---------- scenes ----------
@@ -878,8 +1015,28 @@
     }
 
     /* smoke */
-    stepSmoke(dt, t, emit, cx, tipY + stW * 0.2, cx, S);
-    drawSmoke(S, smokeTop);
+    if (GLS) {
+      var T = (now - sm.T0) / 1000, sey = tipY + stW * 0.2;
+      /* life cycle: rising front when lit, a cut that rises away when it goes out */
+      var on = state === 'igniting' || state === 'burning';
+      if (on && sm.lastState !== 'igniting' && sm.lastState !== 'burning') { sm.frontT = T; sm.cutT = -1; }
+      if (!on && (sm.lastState === 'igniting' || sm.lastState === 'burning')) sm.cutT = T;
+      if (state === 'idle') { sm.frontT = -1; if (sm.cutT >= 0 && RISE * (T - sm.cutT) > H) sm.cutT = -1; }
+      sm.lastState = state;
+      /* crackle -> a puff that thickens the column and travels up; occasional detached wisp */
+      if (react.flashT !== sm.lastFlashT && react.flashS > 0.05) { sm.lastFlashT = react.flashT; sm.puffT = T; sm.puffA = Math.min(1, react.flashS); }
+      if (on && T > sm.nextWisp) { sm.wispT = T; sm.wispSide = Math.random() < 0.5 ? -1 : 1; sm.nextWisp = T + 5 + Math.random() * 7; }
+      /* slow air drift + gusts + wind lean from sound, same inputs as before */
+      wind += ((gust * 34 + sway(t * 0.5) * 3 + react.lean * REACTIVITY * 550) * S * AMP - wind) * Math.min(1, dt * 1.2);
+      var windN = wind / (34 * S);
+      var Ls = Math.max(60, sey - smokeTop);
+      var trans = Math.max(35, Math.min(90, Ls * 0.13)) * (1 + 0.25 * Math.sin(T * 0.13) + 0.15 * Math.sin(T * 0.31 + 1.0));
+      drawLaminar(T, cx, sey, on, windN, trans, S);
+      renderSmokeGL(now, T, cx, sey, smokeTop, on, windN, trans, Ls, S);
+    } else {
+      stepSmoke(dt, t, emit, cx, tipY + stW * 0.2, cx, S);
+      drawSmoke(S, smokeTop);
+    }
     stepSparks(dt, cx, tipY + ashH - stW * 0.3, S, burnt && lit > 0.05);
     g.globalAlpha = 1;
   }
