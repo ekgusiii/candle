@@ -115,6 +115,9 @@
   button:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 
   #time { font-size: 22px; font-weight: 500; color: #f0d79a; font-variant-numeric: tabular-nums; min-height: 30px; }
+  #guide { display: grid; min-height: 42px; max-width: 86vw; transition: opacity .7s ease; }
+  #guide[hidden] { display: none; }
+  #guide span { grid-area: 1 / 1; font-size: 14px; font-weight: 300; color: var(--ink-dim); line-height: 1.6; text-align: center; white-space: pre-line; opacity: 0; transition: opacity 4s ease-in-out; }
   #hint { font-size: 14px; font-weight: 300; color: var(--ink-dim); min-height: 42px; max-width: 86vw; line-height: 1.6; text-align: center; white-space: pre-line; transition: opacity .9s ease; }
   #stop {
     margin-top: 4px; font: 400 14px var(--font); color: var(--ink-dim);
@@ -159,6 +162,7 @@
 
   <div class="panel" id="runUI" hidden>
     <div id="time">1:00</div>
+    <div id="guide" hidden><span></span><span></span></div>
     <div id="hint">연기를 바라보세요</div>
     <button id="stop" type="button">세션 종료</button>
   </div>
@@ -189,6 +193,7 @@
   var runUI = document.getElementById('runUI');
   var elTime = document.getElementById('time');
   var elHint = document.getElementById('hint');
+  var elGuide = document.getElementById('guide'), gLayers = elGuide.querySelectorAll('span'), gTop = 0;
   var elStop = document.getElementById('stop');
   var segBtns = Array.prototype.slice.call(document.querySelectorAll('.seg:not(.guide) button'));
   var guideBtns = Array.prototype.slice.call(document.querySelectorAll('#optGuide button'));
@@ -292,18 +297,18 @@
     '지금, 여기에 고요히 머뭅니다.',
     '나의 마음 심지에 집중합니다.'
   ];
-  var guideLines = GUIDE, guideIdx = -1, guideTok = 0;
+  var guideLines = GUIDE, guideIdx = -1;
   function pickGuide(durSec) {            // shorter sessions get fewer lines (≥ ~8 s each)
     var n = Math.max(3, Math.min(GUIDE.length, Math.floor(durSec / 8)));
     var out = [];
     for (var i = 0; i < n; i++) out.push(GUIDE[Math.round(i * (GUIDE.length - 1) / (n - 1))]);
     return out;
   }
-  function showGuide(i, instant) {
-    guideIdx = i; var tok = ++guideTok, txt = guideLines[i];
-    if (instant) { elHint.style.opacity = 1; elHint.textContent = txt; return; }
-    elHint.style.opacity = 0;
-    setTimeout(function () { if (tok !== guideTok) return; elHint.textContent = txt; elHint.style.opacity = 1; }, 900);
+  function showGuide(i) {                 // cross-fade: the old line dims while the next one comes in
+    guideIdx = i;
+    var from = gLayers[gTop], to = gLayers[1 - gTop]; gTop = 1 - gTop;
+    to.textContent = guideLines[i]; void to.offsetWidth;
+    to.style.opacity = 1; from.style.opacity = 0;
   }
   function begin() {
     var now = performance.now();
@@ -311,9 +316,10 @@
     progress = 0; clearSmoke(); gust = 0; nextGust = now + 6000;
     elTime.hidden = false; elStop.hidden = false;
     elTime.textContent = fmt(seconds());
-    guideTok++; guideIdx = -1; elHint.style.opacity = 1;
-    if (guide === 'mind') { guideLines = pickGuide(seconds()); showGuide(0, true); }
-    else elHint.textContent = '연기를 바라보세요';
+    guideIdx = -1; elGuide.style.opacity = 1;
+    gLayers[0].style.opacity = gLayers[1].style.opacity = 0; gTop = 1;
+    if (guide === 'mind') { guideLines = pickGuide(seconds()); elGuide.hidden = false; elHint.hidden = true; elHint.textContent = ''; showGuide(0); }
+    else { elGuide.hidden = true; elHint.hidden = false; elHint.textContent = '연기를 바라보세요'; }
     showRun();
     audioStart();
     setState('igniting', now);
@@ -322,7 +328,8 @@
   function startDying(now) {
     if (state !== 'igniting' && state !== 'burning') return;
     setState('dying', now);
-    elTime.hidden = true; elStop.hidden = true; guideTok++; elHint.style.opacity = 1; elHint.textContent = '';
+    elTime.hidden = true; elStop.hidden = true; elHint.textContent = '';
+    if (!elGuide.hidden) { elGuide.style.opacity = 0; setTimeout(function () { elGuide.hidden = true; elGuide.style.opacity = 1; }, 700); }
     audioFade();
   }
   function releaseWake() { try { if (wake) { wake.release(); wake = null; } } catch (e) {} }
