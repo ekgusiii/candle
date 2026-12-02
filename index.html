@@ -54,6 +54,16 @@
   #gear:hover, #gear[aria-expanded="true"] { color: var(--amber); }
   #gear:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 
+  /* light layers over the scene, under all text and controls; never catch touches */
+  .fx { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0; will-change: transform, opacity; }
+  #fxGlow { border-radius: 50%; mix-blend-mode: screen;
+    background: radial-gradient(circle, rgba(255,196,150,.30) 0%, rgba(255,150,80,.17) 22%, rgba(255,120,50,.07) 48%, rgba(255,100,40,0) 72%); }
+  #fxBloom { border-radius: 50%; mix-blend-mode: screen; filter: blur(6px);
+    background: radial-gradient(circle, rgba(255,236,190,.95) 0%, rgba(255,175,90,.55) 30%, rgba(255,130,50,.18) 55%, rgba(255,110,40,0) 72%); }
+  #fxRim { border-radius: 50%; mix-blend-mode: screen;
+    background: radial-gradient(ellipse at 50% 50%, rgba(255,175,95,.34) 0%, rgba(255,135,60,.14) 45%, rgba(255,110,40,0) 72%); }
+  #fxVig { inset: 0; width: 100%; height: 100%;
+    background: radial-gradient(ellipse 85% 75% at var(--vx, 50%) var(--vy, 45%), rgba(0,0,0,0) 30%, rgba(4,2,1,.38) 70%, rgba(4,2,1,.72) 100%); }
   #sheet { position: absolute; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
   #sheet[hidden] { display: none; }
   .sheet-bg { position: absolute; inset: 0; background: rgba(8,4,2,.35); }
@@ -128,6 +138,10 @@
 <body>
 <div id="app">
   <canvas id="cv" aria-label="피어오르는 향"></canvas>
+  <div class="fx" id="fxVig" aria-hidden="true"></div>
+  <div class="fx" id="fxRim" aria-hidden="true"></div>
+  <div class="fx" id="fxGlow" aria-hidden="true"></div>
+  <div class="fx" id="fxBloom" aria-hidden="true"></div>
 
   <header>
     <h1>촛불</h1>
@@ -871,8 +885,39 @@
     g.restore();
   }
 
+  /* ---------- light layers (DOM, screen-blended) ----------
+     big apricot->orange glow (radius ~70% of screen width), a tight bloom on the ember,
+     warm light on the rim / ash, and an edge vignette; glow breathes on a 2-4 s cycle */
+  var FX = { glow: document.getElementById('fxGlow'), bloom: document.getElementById('fxBloom'),
+             rim: document.getElementById('fxRim'), vig: document.getElementById('fxVig'), on: true };
+  function fxSet(el, x, y, w, h, op) {
+    el.style.width = w + 'px'; el.style.height = h + 'px';
+    el.style.transform = 'translate(' + (x - w / 2).toFixed(1) + 'px,' + (y - h / 2).toFixed(1) + 'px)';
+    el.style.opacity = Math.max(0, Math.min(1, op)).toFixed(3);
+  }
+  function fxUpdate(t, ex, ey, ga, near, rimX, rimY, rimRx, flick) {
+    var br = 1 + (0.07 * Math.sin(t * 2 * Math.PI / 3.2) + 0.035 * Math.sin(t * 2 * Math.PI / 2.3 + 1.1)) * AMP;   // breathing
+    var a = Math.min(1, ga);
+    var r = W * 0.7 * br;
+    fxSet(FX.glow, ex, ey, r * 2, r * 2, a * (0.82 + 0.18 * br) * flick);
+    var b = Math.max(46, Math.min(W, H) * 0.075) * (0.94 + 0.06 * br);
+    fxSet(FX.bloom, ex, ey - b * 0.08, b, b * 1.15, a * 0.85 * flick);
+    fxSet(FX.rim, rimX, rimY, rimRx * 2.7, rimRx * 0.85, a * (0.45 + 0.55 * near) * (0.9 + 0.1 * br));
+    FX.vig.style.setProperty('--vx', (ex / W * 100).toFixed(1) + '%');
+    FX.vig.style.setProperty('--vy', (ey / H * 100).toFixed(1) + '%');
+    FX.vig.style.opacity = a.toFixed(3);
+    FX.on = true;
+  }
+  function fxHide() {
+    if (!FX.on) return;
+    FX.glow.style.opacity = FX.bloom.style.opacity = FX.rim.style.opacity = FX.vig.style.opacity = '0';
+    FX.on = false;
+  }
+
+  var fxOn = false;
   function frame(now) {
     requestAnimationFrame(frame);
+    fxOn = false;
     var dt = Math.min(0.05, (now - (lastFrame || now)) / 1000);
     lastFrame = now;
     var t = now / 1000;
@@ -1027,7 +1072,7 @@
         ea = state === 'out' ? Math.max(0, 1 - (now - tOut) / 800) : 1;
         ea *= 0.6 * (0.8 + 0.2 * Math.sin(t * 4));
       }
-      var glowA = Math.max(e, ea);
+      var glowA = Math.max(e, ea); fxOn = false;
       if (glowA > 0.01) {
         var heat = g.createLinearGradient(0, bodyTop, 0, tipY);
         heat.addColorStop(0, 'rgba(255,60,20,' + Math.min(1, glowA).toFixed(3) + ')');
@@ -1035,7 +1080,7 @@
         heat.addColorStop(1, 'rgba(255,90,30,0)');
         g.fillStyle = heat; g.fill();
         var ga = Math.min(1.3, glowA) * kGlow, g1 = Math.min(1, Math.min(1, glowA) * kHot), ey = bodyTop - stW * 0.2;
-        var ex = cx + react.kick * R, fSz = fSize * kSize;
+        var ex = cx + react.kick * R, fSz = fSize * kSize, fz = fSz * 1.5;   // flame 1.5x
         /* stick just below the burning point glows red-orange, fading to its own colour */
         var hot = g.createLinearGradient(0, bodyTop, 0, bodyTop + stW * 2.4);
         hot.addColorStop(0, 'rgba(255,85,25,' + (0.9 * g1).toFixed(3) + ')');
@@ -1046,8 +1091,8 @@
         /* wide, faint warmth: no visible edge */
         glow(ex + fLean * stW * 2, ey - stW * 7, stW * 46 * fSz, [[0, 'rgba(255,130,50,' + (0.12 * ga).toFixed(3) + ')'], [0.3, 'rgba(255,115,45,' + (0.055 * ga).toFixed(3) + ')'], [0.65, 'rgba(255,100,40,' + (0.012 * ga).toFixed(3) + ')'], [1, 'rgba(255,90,30,0)']]);
         /* flame-shaped halo: narrow at the tip, taller and wider upward, leaning with the noise */
-        glowE(ex, ey, fLean, stW * 5.5 * fSz, stW * 4 * fSz, stW * 10 * fSz, [[0, 'rgba(255,150,60,' + (0.28 * ga).toFixed(3) + ')'], [0.45, 'rgba(255,120,45,' + (0.11 * ga).toFixed(3) + ')'], [1, 'rgba(255,100,35,0)']]);
-        glowE(ex, ey, fLean * 0.7, stW * 1.9 * fSz, stW * 1.5 * fSz, stW * 3.6 * fSz, [[0, 'rgba(255,175,85,' + (0.5 * ga).toFixed(3) + ')'], [0.55, 'rgba(255,120,45,' + (0.18 * ga).toFixed(3) + ')'], [1, 'rgba(255,90,30,0)']]);
+        glowE(ex, ey, fLean, stW * 5.5 * fz, stW * 4 * fz, stW * 10 * fz, [[0, 'rgba(255,165,70,' + (0.36 * ga).toFixed(3) + ')'], [0.45, 'rgba(255,125,48,' + (0.14 * ga).toFixed(3) + ')'], [1, 'rgba(255,100,35,0)']]);
+        glowE(ex, ey, fLean * 0.7, stW * 1.9 * fz, stW * 1.5 * fz, stW * 3.6 * fz, [[0, 'rgba(255,225,150,' + (0.7 * ga).toFixed(3) + ')'], [0.5, 'rgba(255,150,60,' + (0.26 * ga).toFixed(3) + ')'], [1, 'rgba(255,90,30,0)']]);
         /* ash and rim catch a little warm light, more when the ember is close */
         var near = Math.max(0, 1 - (rimY - ey) / (H * 0.45));
         var rl = Math.min(1, ga) * (0.35 + 0.65 * near);
@@ -1056,14 +1101,16 @@
         g.fillRect(-rimRx * 1.1, -rimRx * 1.1, rimRx * 2.2, rimRx * 2.2);
         g.restore();
         /* tiny hot point right on the burning tip */
-        glowE(cx + react.kick * 0.5 * R, ey + stW * 0.1, fLean * 0.3, stW * 0.15, stW * 0.75 * (1 + 0.2 * rf), stW * 0.6 * (1 + 0.2 * rf), [[0, 'rgba(255,238,200,' + (0.8 * g1).toFixed(3) + ')'], [0.5, 'rgba(255,170,80,' + (0.4 * g1).toFixed(3) + ')'], [1, 'rgba(255,110,40,0)']]);
+        glowE(cx + react.kick * 0.5 * R, ey + stW * 0.1, fLean * 0.3, stW * 0.22, stW * 1.12 * (1 + 0.2 * rf), stW * 0.9 * (1 + 0.2 * rf), [[0, 'rgba(255,252,232,' + (0.95 * g1).toFixed(3) + ')'], [0.45, 'rgba(255,205,110,' + (0.55 * g1).toFixed(3) + ')'], [1, 'rgba(255,120,40,0)']]);
         g.restore();
+        fxUpdate(t, ex, ey, ga, near, cx, rimY, rimRx, flick); fxOn = true;
       }
     } else {
       g.fillStyle = 'rgba(70,38,18,0.6)';
       g.fillRect(x0, tipY, stW, stW * 0.5);
     }
 
+    if (!fxOn) fxHide();
     /* smoke: one thin continuous column from the ember up to just under the title */
     var smokeTop = LAY.top;
     stepSmoke(dt, t, emit, cx, tipY + stW * 0.2, cx, S, smokeTop);
