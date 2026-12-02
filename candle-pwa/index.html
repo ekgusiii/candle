@@ -201,9 +201,24 @@
     W = window.innerWidth; H = window.innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    measureStage();
+    if (typeof layout === 'function') layout();
+  }
+  /* stage edges from the real UI: bottom of the header, top of the time picker
+     (as if the custom-minutes row were closed, so opening it never moves the scene) */
+  var stageTop = 54, stageBot = 0;
+  function measureStage() {
+    var hd = document.querySelector('header').getBoundingClientRect();
+    stageTop = hd.bottom;
+    var seg = document.querySelector('.seg').getBoundingClientRect();
+    if (seg.height > 0) {
+      var cr = document.getElementById('customRow');
+      stageBot = seg.top + (cr.hidden ? 0 : cr.offsetHeight + 10);
+    } else if (!stageBot) stageBot = H - 184;   // picker hidden and never measured: its usual place
   }
   window.addEventListener('resize', resize);
   resize();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
 
   /* ---------- state ---------- */
   var state = 'idle';          // idle | igniting | burning | dying | out
@@ -622,27 +637,43 @@
      at a fixed screen anchor, and each photo is shifted / scaled so its ash point lands there.
        anchor:   where the incense stands in the ash, as fractions of the image (x, y)
        body:     [widest censer-body width in image px, its height as a fraction of the image];
-                 every photo is scaled so this width equals BODY_REF on screen (brass censer = reference)
+                 every photo is scaled so this width equals the shared W_ref on screen
+       ext:      [top, bottom] of the whole censer in image px (handles, feet and floor shadow included)
        rimRx/rimY: rim half-width and height in the image (for the warm light it catches)
        edge:     photo side-edge colours top to bottom, used to fill the screen around it seamlessly
      The first entry is the default; the choice is not remembered between visits. */
   var SCENES = [
-    { id: 4, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', anchor: [0.498, 0.704], body: [620, 0.651], rimRx: 0.355, rimY: 0.66,  edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
-    { id: 1, name: '황동 향로',   src: 'assets/scenes/scene-1.png', anchor: [0.506, 0.735], body: [436, 0.805], rimRx: 0.233, rimY: 0.722, edge: [[11,0,0],[14,0,0],[16,0,0],[17,1,1],[17,0,0],[14,0,0],[13,0,0],[15,0,0],[21,1,0]] },
-    { id: 2, name: '검은 철 향로', src: 'assets/scenes/scene-2.png', anchor: [0.508, 0.619], body: [660, 0.693], rimRx: 0.37,  rimY: 0.6,   edge: [[9,0,1],[12,0,0],[16,0,0],[13,0,0],[11,0,0],[11,0,0],[12,0,0],[25,3,0],[22,2,0]] },
-    { id: 3, name: '청동 향로',   src: 'assets/scenes/scene-3.png', anchor: [0.497, 0.464], body: [612, 0.634], rimRx: 0.29,  rimY: 0.462, edge: [[16,6,2],[16,6,3],[18,7,3],[20,7,3],[17,7,3],[17,7,3],[21,9,4],[32,14,7],[30,13,7]] }
+    { id: 4, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', anchor: [0.498, 0.704], body: [620, 0.651], ext: [670, 1095], rimRx: 0.355, rimY: 0.66,  edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
+    { id: 1, name: '황동 향로',   src: 'assets/scenes/scene-1.png', anchor: [0.506, 0.735], body: [436, 0.805], ext: [820, 1150], rimRx: 0.233, rimY: 0.722, edge: [[11,0,0],[14,0,0],[16,0,0],[17,1,1],[17,0,0],[14,0,0],[13,0,0],[15,0,0],[21,1,0]] },
+    { id: 2, name: '검은 철 향로', src: 'assets/scenes/scene-2.png', anchor: [0.508, 0.619], body: [660, 0.693], ext: [616, 1135], rimRx: 0.37,  rimY: 0.6,   edge: [[9,0,1],[12,0,0],[16,0,0],[13,0,0],[11,0,0],[11,0,0],[12,0,0],[25,3,0],[22,2,0]] },
+    { id: 3, name: '청동 향로',   src: 'assets/scenes/scene-3.png', anchor: [0.497, 0.464], body: [612, 0.634], ext: [484, 1100], rimRx: 0.29,  rimY: 0.462, edge: [[16,6,2],[16,6,3],[18,7,3],[20,7,3],[17,7,3],[17,7,3],[21,9,4],[32,14,7],[30,13,7]] }
   ];
   /* fixed screen anchor for the incense (horizontal centre, ~62% down) */
-  /* fixed layout, as fractions of the screen (measured from the brass censer, scene-1):
-     ANCHOR = where the incense meets the ash; BODY_REF = on-screen width of the censer body,
-     min(width * w, height * h) so it holds on phones and wide windows alike */
-  var ANCHOR = [0.5, 0.62];
-  var BODY_REF = { w: 0.4667, h: 0.2334 };
-  var DEBUG = /[?&]debug=1\b/.test(location.search);
-  function anchorX() { return W * ANCHOR[0]; }
-  function anchorY() { return H * ANCHOR[1]; }
-  function bodyRef() { return Math.min(W * BODY_REF.w, H * BODY_REF.h); }
+  /* STAGE = the band the censers live in: below the title, above the time picker.
+     Every censer (feet and floor shadow too) must fit inside it with STAGE_PAD margin top and bottom,
+     with the ash point (ANCHOR) at the same screen spot in all scenes. W_ref (shared on-screen body
+     width) is the largest that fits, leaving at least STICK_MIN of the stage above the ash for the
+     incense, and at most BODY_MAX_W of the screen width. Recomputed on every resize. */
   var IMG_W = 880, IMG_H = 1168;
+  var STAGE_PAD = 0.05, STICK_MIN = 0.30, BODY_MAX_W = 0.78;
+  var DEBUG = /[?&]debug=1\b/.test(location.search);
+  var EXT_UP = 0, EXT_DN = 0;     // the most any censer reaches above / below its ash point, in body widths
+  SCENES.forEach(function (sc) {
+    var ay = sc.anchor[1] * IMG_H;
+    EXT_UP = Math.max(EXT_UP, (ay - sc.ext[0]) / sc.body[0]);
+    EXT_DN = Math.max(EXT_DN, (sc.ext[1] - ay) / sc.body[0]);
+  });
+  var LAY = { top: 0, bot: 0, wref: 0, ay: 0 };
+  function layout() {
+    var top = stageTop, bot = stageBot, hs = Math.max(80, bot - top), m = hs * STAGE_PAD;
+    var wref = Math.min((hs - 2 * m) / (EXT_UP + EXT_DN), (hs - 2 * m - hs * STICK_MIN) / EXT_DN, W * BODY_MAX_W);
+    LAY = { top: top, bot: bot, pad: m, wref: Math.max(40, wref), ay: bot - m - EXT_DN * Math.max(40, wref) };
+    if (DEBUG) window.candleLayout = LAY;
+  }
+  function anchorX() { return W / 2; }
+  function anchorY() { return LAY.ay; }
+  function bodyRef() { return LAY.wref; }
+  layout();
   /* preload every photo and keep a copy with feathered edges, so it melts into the fill colour */
   SCENES.forEach(function (sc) {
     var im = new Image();
@@ -886,7 +917,7 @@
     var cx = anchorX(), stickBase = anchorY();
     var smokeTop = 50;
     var stW = Math.max(3, 4.6 * S);
-    var fullLen = Math.min(stickBase - Math.min(150, H * 0.18), 340);
+    var fullLen = Math.min(stickBase - (LAY.top + LAY.pad), 340);   // stick top stays under the title
     var burnt = state !== 'idle';
     var lit = Math.min(1, scale);
     /* flicker: independent smoothed-noise channels at different rates + a rare gentle swell */
@@ -917,7 +948,11 @@
     g.fillStyle = bgG; g.fillRect(0, 0, W, H);
     if (xf < 1) drawScene(scA, boxA, 1);
     drawScene(scB, boxB, xf);
-    g.globalAlpha = sceneAlpha;
+    /* floor fades into the room colour from the stage bottom down, behind the controls */
+    var fl = mixRGB(scA.edge[5], scB.edge[5], xf), fy0 = LAY.bot - LAY.pad * 0.6;
+    var flG = g.createLinearGradient(0, fy0, 0, fy0 + Math.max(40, (H - fy0) * 0.45));
+    flG.addColorStop(0, 'rgba(' + fl + ',0)'); flG.addColorStop(1, 'rgba(' + fl + ',0.92)');
+    g.globalAlpha = sceneAlpha; g.fillStyle = flG; g.fillRect(0, fy0, W, H - fy0);
 
     var ashH = burnt ? stW * 2.3 : 0;
     /* ember height above the censer moves linearly from the top to REMAINING_RATIO of the stick */
@@ -1046,9 +1081,12 @@
     }
     stepSparks(dt, cx, tipY + ashH - stW * 0.3, S, burnt && lit > 0.05);
     g.globalAlpha = 1;
-    if (DEBUG) {   /* ?debug=1: anchor crosshair + body-width guide at the current scene's widest row */
+    if (DEBUG) {   /* ?debug=1: anchor crosshair + W_ref guide at the current scene's widest row + stage band */
       var bw = bodyRef(), by = boxB.y + scB.body[1] * boxB.h;
-      g.save(); g.lineWidth = 1; g.strokeStyle = 'rgba(0,255,140,0.9)';
+      g.save(); g.lineWidth = 1; g.strokeStyle = 'rgba(255,80,200,0.8)';
+      g.strokeRect(0.5, LAY.top + 0.5, W - 1, LAY.bot - LAY.top - 1);
+      g.strokeRect(20.5, LAY.top + LAY.pad, W - 41, LAY.bot - LAY.top - 2 * LAY.pad);
+      g.strokeStyle = 'rgba(0,255,140,0.9)';
       g.beginPath(); g.moveTo(cx - 24, stickBase); g.lineTo(cx + 24, stickBase); g.moveTo(cx, stickBase - 24); g.lineTo(cx, stickBase + 24);
       g.moveTo(cx - bw / 2, by); g.lineTo(cx + bw / 2, by);
       g.moveTo(cx - bw / 2, by - 8); g.lineTo(cx - bw / 2, by + 8); g.moveTo(cx + bw / 2, by - 8); g.lineTo(cx + bw / 2, by + 8);
