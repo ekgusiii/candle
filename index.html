@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -272,14 +272,10 @@
       lines: ['把外界放在一边，\n专注于你的心灯。', '心灯静静地燃起。', '心灯越旺，\n我越平静。', '外界的杂音渐渐远去。', '内心的喧嚣归于平静。', '心里的波浪渐渐平息。', '一切归于宁静。', '此刻，安然停留在这里。', '我专注于我的心灯。'] }
   };
   var LANGS = ['ko', 'en', 'ja', 'zh'];
-  var lang = 'ko';
+  var lang = 'en';                                  // default language
   try {
     var sl = localStorage.getItem('candle.lang');
     if (LANGS.indexOf(sl) >= 0) lang = sl;
-    else {
-      var nl = String(navigator.language || 'ko').slice(0, 2).toLowerCase();
-      if (LANGS.indexOf(nl) >= 0) lang = nl;
-    }
   } catch (e) {}
   function tr(k) { return I18N[lang][k]; }
   function setHint(k) {
