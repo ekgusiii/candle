@@ -92,7 +92,7 @@
   button:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 
   #time { font-size: 22px; font-weight: 500; color: #f0d79a; font-variant-numeric: tabular-nums; min-height: 30px; }
-  #hint { font-size: 14px; font-weight: 300; color: var(--ink-dim); min-height: 20px; }
+  #hint { font-size: 14px; font-weight: 300; color: var(--ink-dim); min-height: 42px; max-width: 86vw; line-height: 1.6; text-align: center; white-space: pre-line; transition: opacity .9s ease; }
   #stop {
     margin-top: 4px; font: 400 14px var(--font); color: var(--ink-dim);
     background: none; border: 0; padding: 10px 14px; cursor: pointer;
@@ -122,6 +122,10 @@
         <input id="customSec" type="number" inputmode="numeric" min="0" max="59" step="1" value="0" aria-label="초 직접 입력">
         초
       </label>
+      <div class="seg guide" role="radiogroup" aria-label="안내 방식">
+        <button type="button" role="radio" data-guide="look">연기 바라보기</button>
+        <button type="button" role="radio" data-guide="mind">마음 심지 안내</button>
+      </div>
       <div class="scenes" role="radiogroup" aria-label="향로 선택">
         <button type="button" role="radio" data-scene="4" aria-label="도자기 그릇" style="background-image:url(assets/scenes/scene-4.png)"></button>
         <button type="button" role="radio" data-scene="1" aria-label="황동 향로" style="background-image:url(assets/scenes/scene-1.png)"></button>
@@ -148,7 +152,8 @@
   var elTime = document.getElementById('time');
   var elHint = document.getElementById('hint');
   var elStop = document.getElementById('stop');
-  var segBtns = Array.prototype.slice.call(document.querySelectorAll('.seg button'));
+  var segBtns = Array.prototype.slice.call(document.querySelectorAll('.seg:not(.guide) button'));
+  var guideBtns = Array.prototype.slice.call(document.querySelectorAll('.seg.guide button'));
   var elCustomRow = document.getElementById('customRow');
   var elCustom = document.getElementById('customMin');
   var elCustomS = document.getElementById('customSec');
@@ -168,6 +173,7 @@
 
   /* ---------- settings ---------- */
   var PRESETS = [1, 3, 10];
+  var guide = 'look';                                   // 'look' | 'mind'
   var choice = '1', customSec = 300, soundOn = true;   // choice: '1' | '3' | '10' | 'custom'
   function clampSec(v) { v = Math.round(Number(v)); return isFinite(v) ? Math.max(1, Math.min(3600, v)) : null; }
   try {
@@ -179,6 +185,7 @@
       if (old === 5) { choice = 'custom'; customSec = 300; } else if (old) choice = String(old);
     }
     if (localStorage.getItem('candle.sound') === '0') soundOn = false;
+    if (localStorage.getItem('candle.guide') === 'mind') guide = 'mind';
   } catch (e) {}
   function seconds() { return choice === 'custom' ? customSec : Number(choice) * 60; }
   function saveLen() {
@@ -188,6 +195,7 @@
     segBtns.forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-min') === choice)); });
     elCustomRow.hidden = choice !== 'custom';
     if (document.activeElement !== elCustom && document.activeElement !== elCustomS) { elCustom.value = Math.floor(customSec / 60); elCustomS.value = customSec % 60; }
+    guideBtns.forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-guide') === guide)); });
     elSound.textContent = soundOn ? '소리 켬' : '소리 끔';
     elSound.setAttribute('aria-pressed', String(soundOn));
   }
@@ -234,13 +242,38 @@
   function showIdle() { runUI.hidden = true; idleUI.hidden = false; }
   function showRun() { idleUI.hidden = true; runUI.hidden = false; }
 
+  /* ---------- guide lines ("마음 심지 안내") ---------- */
+  var GUIDE = [
+    '지금 외부의 것을 뒤로하고,\n나의 마음 심지에 집중해보세요.',
+    '내 마음의 심지가 활활 타오릅니다.',
+    '마음 심지가 타오를수록\n나는 평온해집니다.',
+    '외부의 잡음을 최소화합니다.',
+    '내면의 소음을 고요히 합니다.',
+    '고요해집니다.',
+    '나의 마음 심지에 집중합니다.'
+  ];
+  var guideLines = GUIDE, guideIdx = -1, guideTok = 0;
+  function pickGuide(durSec) {            // shorter sessions get fewer lines (≥ ~8 s each)
+    var n = Math.max(3, Math.min(GUIDE.length, Math.floor(durSec / 8)));
+    var out = [];
+    for (var i = 0; i < n; i++) out.push(GUIDE[Math.round(i * (GUIDE.length - 1) / (n - 1))]);
+    return out;
+  }
+  function showGuide(i, instant) {
+    guideIdx = i; var tok = ++guideTok, txt = guideLines[i];
+    if (instant) { elHint.style.opacity = 1; elHint.textContent = txt; return; }
+    elHint.style.opacity = 0;
+    setTimeout(function () { if (tok !== guideTok) return; elHint.textContent = txt; elHint.style.opacity = 1; }, 900);
+  }
   function begin() {
     var now = performance.now();
     commitCustom(); durMs = seconds() * 1000;
     progress = 0; clearSmoke(); gust = 0; nextGust = now + 6000;
     elTime.hidden = false; elStop.hidden = false;
     elTime.textContent = fmt(seconds());
-    elHint.textContent = '연기를 바라보세요';
+    guideTok++; guideIdx = -1; elHint.style.opacity = 1;
+    if (guide === 'mind') { guideLines = pickGuide(seconds()); showGuide(0, true); }
+    else elHint.textContent = '연기를 바라보세요';
     showRun();
     audioStart();
     setState('igniting', now);
@@ -249,7 +282,7 @@
   function startDying(now) {
     if (state !== 'igniting' && state !== 'burning') return;
     setState('dying', now);
-    elTime.hidden = true; elStop.hidden = true; elHint.textContent = '';
+    elTime.hidden = true; elStop.hidden = true; guideTok++; elHint.style.opacity = 1; elHint.textContent = '';
     audioFade();
   }
   function releaseWake() { try { if (wake) { wake.release(); wake = null; } } catch (e) {} }
@@ -279,6 +312,13 @@
     el.addEventListener('change', commitCustom);
     el.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== elCustom && document.activeElement !== elCustomS) commitCustom(); }, 0); });
     el.addEventListener('keydown', function (e) { if (e.key === 'Enter') el.blur(); });
+  });
+  guideBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      guide = b.getAttribute('data-guide');
+      try { localStorage.setItem('candle.guide', guide); } catch (e) {}
+      renderSettings();
+    });
   });
   elSound.addEventListener('click', function () {
     soundOn = !soundOn;
@@ -783,6 +823,7 @@
       progress = Math.min(1, el / durMs);
       var sec = Math.max(0, Math.ceil((durMs - el) / 1000));
       if (sec !== lastSec) { lastSec = sec; elTime.textContent = fmt(sec); }
+      if (guide === 'mind') { var gi = Math.min(guideLines.length - 1, Math.floor(progress * guideLines.length)); if (gi !== guideIdx) showGuide(gi); }
       if (el >= durMs) startDying(now);
       if (now > nextGust) { gust = 1; nextGust = now + 8000 + Math.random() * 7000; }
     }
