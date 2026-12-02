@@ -25,6 +25,11 @@
     --chip: #1a1714;
     --font: 'Noto Sans KR', system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif;
     color-scheme: dark;
+    /* background while the incense is lit (start / end screens are unaffected) */
+    --lit-bg-glow: 255, 125, 50;        /* warm reddish-brown room light (hue) */
+    --lit-bg-glow-alpha: 0.06;          /* its strength; was 0.14 */
+    --lit-vignette: 6, 3, 2;            /* edge darkening tint: near black, still warm */
+    --lit-vignette-alpha: 0.8;          /* edge darkening strength (0 = none) */
   }
   [hidden] { display: none !important; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -133,6 +138,10 @@
   var elStart = document.getElementById('start');
   var elSound = document.getElementById('sound');
 
+  var cssv = getComputedStyle(document.documentElement);
+  function cssVar(n, d) { var v = cssv.getPropertyValue(n).trim(); return v || d; }
+  var LIT_GLOW = cssVar('--lit-bg-glow', '255, 125, 50'), LIT_GLOW_A = parseFloat(cssVar('--lit-bg-glow-alpha', '0.06'));
+  var LIT_VIG = cssVar('--lit-vignette', '6, 3, 2'), LIT_VIG_A = parseFloat(cssVar('--lit-vignette-alpha', '0.8'));
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var AMP = reduce ? 0.3 : 1;
   /* unburnt incense left below the ember when the timer hits 0:00 (fraction of full length) */
@@ -749,7 +758,7 @@
     var tipY = stickBase - len;
 
     if (lit > 0.01) {
-      g.fillStyle = radial(cx, tipY + ashH, Math.max(W, H) * 0.6, 'rgba(255,125,50,' + (0.14 * lit * flick * kRoom).toFixed(3) + ')');
+      g.fillStyle = radial(cx, tipY + ashH, Math.max(W, H) * 0.6, 'rgba(' + LIT_GLOW + ',' + (LIT_GLOW_A * lit * flick * kRoom).toFixed(3) + ')');
       g.fillRect(0, 0, W, H);
       var bR = Math.min(W, H) * 0.42, bcy = H * 0.36;
       for (var bi = 0; bi < bokeh.length; bi++) {
@@ -759,6 +768,12 @@
         g.fillStyle = radial(bx, by, 9 * S, 'rgba(255,190,90,' + ba.toFixed(3) + ')');
         g.fillRect(bx - 10 * S, by - 10 * S, 20 * S, 20 * S);
       }
+      /* vignette: darker the farther from the ember */
+      var vR = Math.max(W, H) * 0.75, vg = g.createRadialGradient(cx, tipY + ashH, 0, cx, tipY + ashH, vR);
+      vg.addColorStop(0, 'rgba(' + LIT_VIG + ',0)'); vg.addColorStop(0.16, 'rgba(' + LIT_VIG + ',0)');
+      vg.addColorStop(0.7, 'rgba(' + LIT_VIG + ',' + (0.6 * LIT_VIG_A * lit).toFixed(3) + ')');
+      vg.addColorStop(1, 'rgba(' + LIT_VIG + ',' + (LIT_VIG_A * lit).toFixed(3) + ')');
+      g.fillStyle = vg; g.fillRect(0, 0, W, H);
     }
 
     drawCenser(cx, baseY, bw, lit, tipY + ashH);
