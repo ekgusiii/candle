@@ -63,7 +63,10 @@
   #fxRim { border-radius: 50%; mix-blend-mode: screen;
     background: radial-gradient(ellipse at 50% 50%, rgba(255,175,95,.34) 0%, rgba(255,135,60,.14) 45%, rgba(255,110,40,0) 72%); }
   #fxVig { inset: 0; width: 100%; height: 100%;
-    background: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 30%) at var(--vx, 50%) var(--vy, 45%), rgba(3,2,1,0) 50%, rgba(3,2,1,.6) 82%, rgba(3,2,1,.92) 115%); }
+    background: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 30%) at var(--vx, 50%) var(--vy, 45%), rgba(3,2,1,0) 50%, rgba(3,2,1,.6) 82%, rgba(3,2,1,.92) 115%);
+    /* thin the darkness only over the bowl's lower half, so its shape reads as very dark brown */
+    -webkit-mask-image: radial-gradient(ellipse var(--brx, 20%) var(--bry, 10%) at var(--vx, 50%) var(--by, 70%), rgba(0,0,0,.32) 0%, rgba(0,0,0,.52) 55%, #000 100%);
+            mask-image: radial-gradient(ellipse var(--brx, 20%) var(--bry, 10%) at var(--vx, 50%) var(--by, 70%), rgba(0,0,0,.32) 0%, rgba(0,0,0,.52) 55%, #000 100%); }
   #sheet { position: absolute; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
   #sheet[hidden] { display: none; }
   .sheet-bg { position: absolute; inset: 0; background: rgba(8,4,2,.35); }
@@ -909,6 +912,9 @@
     FX.vig.style.setProperty('--vy', (vy / H * 100).toFixed(1) + '%');
     FX.vig.style.setProperty('--vrx', vrx.toFixed(0) + 'px');
     FX.vig.style.setProperty('--vry', vry.toFixed(0) + 'px');
+    FX.vig.style.setProperty('--by', ((rimY + rimRx * 0.5) / H * 100).toFixed(1) + '%');
+    FX.vig.style.setProperty('--brx', (rimRx * 1.45).toFixed(0) + 'px');
+    FX.vig.style.setProperty('--bry', (rimRx * 0.75).toFixed(0) + 'px');
     FX.vig.style.opacity = a.toFixed(3);
     FX.on = true;
   }
