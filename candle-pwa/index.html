@@ -29,7 +29,7 @@
     --lit-bg-glow: 255, 125, 50;        /* warm reddish-brown room light (hue) */
     --lit-bg-glow-alpha: 0.025;         /* its strength; was 0.06 */
     --lit-vignette: 6, 3, 2;            /* edge darkening tint: near black, still warm */
-    --lit-vignette-alpha: 0.8;          /* edge darkening strength (0 = none) */
+    --lit-vignette-alpha: 0;            /* old black edge vignette, off: darkness is the #fxVig layer now */
   }
   [hidden] { display: none !important; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -62,11 +62,13 @@
     background: radial-gradient(circle, rgba(255,236,190,.95) 0%, rgba(255,175,90,.55) 30%, rgba(255,130,50,.18) 55%, rgba(255,110,40,0) 72%); }
   #fxRim { border-radius: 50%; mix-blend-mode: screen;
     background: radial-gradient(ellipse at 50% 50%, rgba(255,175,95,.34) 0%, rgba(255,135,60,.14) 45%, rgba(255,110,40,0) 72%); }
-  #fxVig { inset: 0; width: 100%; height: 100%;
-    background: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 30%) at var(--vx, 50%) var(--vy, 45%), rgba(3,2,1,0) 50%, rgba(3,2,1,.6) 82%, rgba(3,2,1,.92) 115%);
-    /* thin the darkness only over the bowl's lower half, so its shape reads as very dark brown */
-    -webkit-mask-image: radial-gradient(ellipse var(--brx, 20%) var(--bry, 10%) at var(--vx, 50%) var(--by, 70%), rgba(0,0,0,.32) 0%, rgba(0,0,0,.52) 55%, #000 100%);
-            mask-image: radial-gradient(ellipse var(--brx, 20%) var(--bry, 10%) at var(--vx, 50%) var(--by, 70%), rgba(0,0,0,.32) 0%, rgba(0,0,0,.52) 55%, #000 100%); }
+  /* darkness the candle can't reach: warm near-black multiplied over the photo (texture shows through),
+     clear at the flame, easing out to at most 80% far away; tall ellipse; faint grain against banding */
+  #fxVig { inset: 0; width: 100%; height: 100%; mix-blend-mode: multiply;
+    background: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 55%) at var(--vx, 50%) var(--vy, 30%), rgba(26,15,8,0.000) 0.0%, rgba(26,15,8,0.014) 7.1%, rgba(26,15,8,0.053) 14.3%, rgba(26,15,8,0.114) 21.4%, rgba(26,15,8,0.192) 28.6%, rgba(26,15,8,0.279) 35.7%, rgba(26,15,8,0.371) 42.9%, rgba(26,15,8,0.459) 50.0%, rgba(26,15,8,0.541) 57.1%, rgba(26,15,8,0.612) 64.3%, rgba(26,15,8,0.671) 71.4%, rgba(26,15,8,0.718) 78.6%, rgba(26,15,8,0.755) 85.7%, rgba(26,15,8,0.781) 92.9%, rgba(26,15,8,0.800) 100.0%); }
+  #fxVig::after { content: ''; position: absolute; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .06 0 0 0 0 .03 .09 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    -webkit-mask-image: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 55%) at var(--vx, 50%) var(--vy, 30%), transparent 0%, rgba(0,0,0,.6) 40%, #000 80%);
+            mask-image: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 55%) at var(--vx, 50%) var(--vy, 30%), transparent 0%, rgba(0,0,0,.6) 40%, #000 80%); }
   #sheet { position: absolute; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
   #sheet[hidden] { display: none; }
   .sheet-bg { position: absolute; inset: 0; background: rgba(8,4,2,.35); }
@@ -906,15 +908,12 @@
     var b = Math.max(46, Math.min(W, H) * 0.075) * (0.94 + 0.06 * br);
     fxSet(FX.bloom, ex, ey - b * 0.08, b, b * 1.15, a * 0.85 * flick);
     fxSet(FX.rim, rimX, rimY, rimRx * 2.7, rimRx * 0.85, a * (0.45 + 0.55 * near) * (0.9 + 0.1 * br));
-    /* lit zone = ember down to the rim/ash; everything else (bowl underside, room, edges) stays dark */
-    var vy = (ey + rimY) / 2, vry = Math.max(H * 0.2, (rimY - ey) * 0.5 + rimRx * 1.0), vrx = Math.max(W * 0.22, rimRx * 2.1);
+    /* darkness centred on the flame, a slightly tall ellipse reaching past the bowl */
+    var vry = Math.max(H * 0.55, (rimY - ey) * 2.2), vrx = Math.max(W * 0.3, vry * 0.72);
     FX.vig.style.setProperty('--vx', (ex / W * 100).toFixed(1) + '%');
-    FX.vig.style.setProperty('--vy', (vy / H * 100).toFixed(1) + '%');
+    FX.vig.style.setProperty('--vy', (ey / H * 100).toFixed(1) + '%');
     FX.vig.style.setProperty('--vrx', vrx.toFixed(0) + 'px');
     FX.vig.style.setProperty('--vry', vry.toFixed(0) + 'px');
-    FX.vig.style.setProperty('--by', ((rimY + rimRx * 0.5) / H * 100).toFixed(1) + '%');
-    FX.vig.style.setProperty('--brx', (rimRx * 1.45).toFixed(0) + 'px');
-    FX.vig.style.setProperty('--bry', (rimRx * 0.75).toFixed(0) + 'px');
     FX.vig.style.opacity = a.toFixed(3);
     FX.on = true;
   }
