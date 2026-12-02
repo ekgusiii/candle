@@ -721,14 +721,26 @@
 
   /* powdery incense texture */
   var grain = (function () {
-    var c = document.createElement('canvas'); c.width = 12; c.height = 240;
-    var x = c.getContext('2d');
-    x.fillStyle = '#c8894f'; x.fillRect(0, 0, 12, 240);
-    for (var i = 0; i < 700; i++) {
-      x.fillStyle = Math.random() < 0.5
-        ? 'rgba(115,58,24,' + (0.25 + Math.random() * 0.4).toFixed(2) + ')'
-        : 'rgba(245,196,138,' + (0.2 + Math.random() * 0.35).toFixed(2) + ')';
-      x.fillRect(Math.floor(Math.random() * 12), Math.floor(Math.random() * 240), 1, 1);
+    /* natural bamboo-core incense: muted tan, long uneven fibres, soft mottling */
+    var W = 12, Hh = 480, c = document.createElement('canvas'); c.width = W; c.height = Hh;
+    var x = c.getContext('2d'), k, i;
+    x.fillStyle = '#9a6f49'; x.fillRect(0, 0, W, Hh);
+    for (k = 0; k < 46; k++) {                          // slow tonal drift along the length
+      var y = Math.random() * Hh, h = 14 + Math.random() * 70, dark = Math.random() < 0.55;
+      x.fillStyle = dark ? 'rgba(62,36,20,' + (0.10 + Math.random() * 0.16).toFixed(2) + ')'
+                         : 'rgba(196,158,114,' + (0.08 + Math.random() * 0.14).toFixed(2) + ')';
+      x.fillRect(0, y, W, h);
+    }
+    for (i = 0; i < 150; i++) {                         // fibres: thin, uneven, vertical
+      var fx = Math.floor(Math.random() * W), fy = Math.random() * Hh, fl = 5 + Math.random() * 44;
+      x.fillStyle = Math.random() < 0.6 ? 'rgba(58,32,18,' + (0.10 + Math.random() * 0.22).toFixed(2) + ')'
+                                        : 'rgba(214,176,132,' + (0.08 + Math.random() * 0.18).toFixed(2) + ')';
+      x.fillRect(fx, fy, 1, fl);
+    }
+    for (i = 0; i < 260; i++) {                         // fine specks
+      x.fillStyle = Math.random() < 0.5 ? 'rgba(52,30,16,' + (0.12 + Math.random() * 0.28).toFixed(2) + ')'
+                                        : 'rgba(224,188,146,' + (0.08 + Math.random() * 0.2).toFixed(2) + ')';
+      x.fillRect(Math.floor(Math.random() * W), Math.floor(Math.random() * Hh), 1, 1 + Math.floor(Math.random() * 3));
     }
     return g.createPattern(c, 'repeat');
   })();
@@ -973,10 +985,13 @@
     g.fillStyle = grain;
     g.fillRect(x0, bodyTop, stW, stickBase - bodyTop);
     var cyl = g.createLinearGradient(x0, 0, x0 + stW, 0);
-    cyl.addColorStop(0, 'rgba(0,0,0,0.5)'); cyl.addColorStop(0.35, 'rgba(255,225,180,0.14)');
-    cyl.addColorStop(0.7, 'rgba(0,0,0,0.12)'); cyl.addColorStop(1, 'rgba(0,0,0,0.55)');
+    cyl.addColorStop(0, 'rgba(0,0,0,0.6)'); cyl.addColorStop(0.3, 'rgba(235,200,160,0.10)');
+    cyl.addColorStop(0.7, 'rgba(0,0,0,0.2)'); cyl.addColorStop(1, 'rgba(0,0,0,0.65)');
     g.fillStyle = cyl;
     g.fillRect(x0, bodyTop, stW, stickBase - bodyTop);
+    var dim = g.createLinearGradient(0, bodyTop, 0, stickBase);
+    dim.addColorStop(0, 'rgba(18,10,6,0.18)'); dim.addColorStop(1, 'rgba(18,10,6,0.42)');
+    g.fillStyle = dim; g.fillRect(x0, bodyTop, stW, stickBase - bodyTop);
     var sink = g.createLinearGradient(0, stickBase - stW * 1.6, 0, stickBase);
     sink.addColorStop(0, 'rgba(20,12,8,0)'); sink.addColorStop(1, 'rgba(20,12,8,0.75)');
     g.fillStyle = sink; g.fillRect(x0, stickBase - stW * 1.6, stW, stW * 1.6);
