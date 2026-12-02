@@ -27,7 +27,7 @@
     color-scheme: dark;
     /* background while the incense is lit (start / end screens are unaffected) */
     --lit-bg-glow: 255, 125, 50;        /* warm reddish-brown room light (hue) */
-    --lit-bg-glow-alpha: 0.06;          /* its strength; was 0.14 */
+    --lit-bg-glow-alpha: 0.025;         /* its strength; was 0.06 */
     --lit-vignette: 6, 3, 2;            /* edge darkening tint: near black, still warm */
     --lit-vignette-alpha: 0.8;          /* edge darkening strength (0 = none) */
   }
@@ -57,13 +57,13 @@
   /* light layers over the scene, under all text and controls; never catch touches */
   .fx { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0; will-change: transform, opacity; }
   #fxGlow { border-radius: 50%; mix-blend-mode: screen;
-    background: radial-gradient(circle, rgba(255,196,150,.30) 0%, rgba(255,150,80,.17) 22%, rgba(255,120,50,.07) 48%, rgba(255,100,40,0) 72%); }
+    background: radial-gradient(circle closest-side, rgba(255,196,150,.32) 0%, rgba(255,160,90,.22) 14%, rgba(255,130,60,.09) 34%, rgba(255,110,45,.025) 58%, rgba(255,100,40,0) 80%); }
   #fxBloom { border-radius: 50%; mix-blend-mode: screen; filter: blur(6px);
     background: radial-gradient(circle, rgba(255,236,190,.95) 0%, rgba(255,175,90,.55) 30%, rgba(255,130,50,.18) 55%, rgba(255,110,40,0) 72%); }
   #fxRim { border-radius: 50%; mix-blend-mode: screen;
     background: radial-gradient(ellipse at 50% 50%, rgba(255,175,95,.34) 0%, rgba(255,135,60,.14) 45%, rgba(255,110,40,0) 72%); }
   #fxVig { inset: 0; width: 100%; height: 100%;
-    background: radial-gradient(ellipse 85% 75% at var(--vx, 50%) var(--vy, 45%), rgba(0,0,0,0) 30%, rgba(4,2,1,.38) 70%, rgba(4,2,1,.72) 100%); }
+    background: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 30%) at var(--vx, 50%) var(--vy, 45%), rgba(3,2,1,0) 50%, rgba(3,2,1,.6) 82%, rgba(3,2,1,.92) 115%); }
   #sheet { position: absolute; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
   #sheet[hidden] { display: none; }
   .sheet-bg { position: absolute; inset: 0; background: rgba(8,4,2,.35); }
@@ -898,13 +898,17 @@
   function fxUpdate(t, ex, ey, ga, near, rimX, rimY, rimRx, flick) {
     var br = 1 + (0.07 * Math.sin(t * 2 * Math.PI / 3.2) + 0.035 * Math.sin(t * 2 * Math.PI / 2.3 + 1.1)) * AMP;   // breathing
     var a = Math.min(1, ga);
-    var r = W * 0.7 * br;
+    var r = Math.max(110, W * 0.28) * br;   // tight glow, ~28% of screen width
     fxSet(FX.glow, ex, ey, r * 2, r * 2, a * (0.82 + 0.18 * br) * flick);
     var b = Math.max(46, Math.min(W, H) * 0.075) * (0.94 + 0.06 * br);
     fxSet(FX.bloom, ex, ey - b * 0.08, b, b * 1.15, a * 0.85 * flick);
     fxSet(FX.rim, rimX, rimY, rimRx * 2.7, rimRx * 0.85, a * (0.45 + 0.55 * near) * (0.9 + 0.1 * br));
+    /* lit zone = ember down to the rim/ash; everything else (bowl underside, room, edges) stays dark */
+    var vy = (ey + rimY) / 2, vry = Math.max(H * 0.2, (rimY - ey) * 0.5 + rimRx * 1.0), vrx = Math.max(W * 0.22, rimRx * 2.1);
     FX.vig.style.setProperty('--vx', (ex / W * 100).toFixed(1) + '%');
-    FX.vig.style.setProperty('--vy', (ey / H * 100).toFixed(1) + '%');
+    FX.vig.style.setProperty('--vy', (vy / H * 100).toFixed(1) + '%');
+    FX.vig.style.setProperty('--vrx', vrx.toFixed(0) + 'px');
+    FX.vig.style.setProperty('--vry', vry.toFixed(0) + 'px');
     FX.vig.style.opacity = a.toFixed(3);
     FX.on = true;
   }
