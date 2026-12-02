@@ -44,7 +44,7 @@
     padding: 0 18px; height: 40px;
     display: flex; align-items: center; justify-content: center;
   }
-  header h1 { margin: 0; font-size: 16px; font-weight: 400; letter-spacing: .08em; }
+  header h1 { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: .08em; }
   #gear {
     position: absolute; right: 18px; top: 50%; transform: translateY(-50%);
     width: 38px; height: 38px; padding: 0; display: grid; place-items: center;
@@ -81,13 +81,13 @@
     background: rgba(22,16,12,.94); border-radius: 22px 22px 0 0; border-top: 1px solid #2c2620;
     display: flex; flex-direction: column; gap: 18px;
   }
-  .sheet-head { display: flex; justify-content: space-between; align-items: center; font-size: 15px; letter-spacing: .06em; }
-  #sheetClose { font: 300 24px/1 var(--font); color: var(--ink-dim); background: none; border: 0; cursor: pointer; padding: 4px 8px; }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 500; letter-spacing: .06em; }
+  #sheetClose { font: 400 24px/1 var(--font); color: var(--ink-dim); background: none; border: 0; cursor: pointer; padding: 4px 8px; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-  .row .lab { font-size: 13px; color: var(--ink-dim); min-width: 40px; white-space: nowrap; }
+  .row .lab { font-size: 13px; font-weight: 500; color: var(--ink-dim); min-width: 40px; white-space: nowrap; }
   .opts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .opts button {
-    font: 400 13px var(--font); color: var(--ink-dim); background: none; border: 0; border-radius: 8px;
+    font: 500 13px var(--font); color: var(--ink-dim); background: none; border: 0; border-radius: 8px;
     padding: 8px 12px; cursor: pointer; opacity: .6;
   }
   .opts button[aria-checked="true"] { color: var(--amber); opacity: 1; background: #2a241d; }
@@ -101,11 +101,11 @@
   .lens { display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .seg { display: flex; gap: 4px; padding: 4px; background: var(--chip); border-radius: 999px; }
   .seg button {
-    font: 400 14px var(--font); color: var(--ink-dim);
+    font: 500 14px var(--font); color: var(--ink-dim);
     background: none; border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer;
   }
   .seg button[aria-checked="true"] { color: var(--amber); background: #2a241d; font-weight: 500; }
-  .custom { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-dim); }
+  .custom { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--ink-dim); }
   #customMin, #customSec {
     width: 64px; height: 36px; text-align: center;
     font: 500 16px var(--font); color: var(--amber); font-variant-numeric: tabular-nums;
@@ -145,10 +145,10 @@
   /* session screen: text group (line / time / end) sits together below the scene */
   #runUI { gap: 4px; }
   #guide { min-height: 56px; align-items: center; }
-  #guide span { align-self: center; text-wrap: balance; letter-spacing: .02em; font-size: 15px; color: #a89c88; }
-  #hint { font-size: 15px; letter-spacing: .02em; color: #a89c88; min-height: 56px; display: flex; align-items: center; justify-content: center; }
-  #time { order: 3; font-size: 13px; font-weight: 400; color: var(--ink-dim); opacity: .65; min-height: 0; margin-top: 4px; }
-  #stop { order: 4; margin-top: 0; font-size: 13px; opacity: .65; min-height: 44px; padding: 0 22px; }
+  #guide span { align-self: center; text-wrap: balance; letter-spacing: .02em; font-size: 15px; font-weight: 400; color: #a89c88; }
+  #hint { font-size: 15px; font-weight: 400; letter-spacing: .02em; color: #a89c88; min-height: 56px; display: flex; align-items: center; justify-content: center; }
+  #time { order: 3; font-size: 13px; font-weight: 500; color: var(--ink-dim); opacity: .65; min-height: 0; margin-top: 4px; }
+  #stop { order: 4; margin-top: 0; font-size: 13px; font-weight: 500; opacity: .65; min-height: 44px; padding: 0 22px; }
   /* the title fades out while the incense burns, so only the flame holds the eye */
   header h1 { transition: opacity 1.6s ease; }
   #app:has(#runUI:not([hidden])) header h1 { opacity: 0; }
@@ -694,9 +694,9 @@
        edge:     photo side-edge colours top to bottom, used to fill the screen around it seamlessly
      The first entry is the default; the choice is not remembered between visits. */
   var SCENES = [
-    { id: 4, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', anchor: [0.498, 0.704], body: [620, 0.651], ext: [670, 1095], rimRx: 0.355, rimY: 0.66,  edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
-    { id: 1, name: '황동 향로',   src: 'assets/scenes/scene-1.png', anchor: [0.506, 0.735], body: [436, 0.805], ext: [820, 1150], rimRx: 0.233, rimY: 0.722, edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
-    { id: 2, name: '검은 철 향로', src: 'assets/scenes/scene-2.png', anchor: [0.508, 0.619], body: [660, 0.693], ext: [616, 1135], rimRx: 0.37,  rimY: 0.6,   edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
+    { id: 4, zoom: 1.25, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', anchor: [0.498, 0.704], body: [620, 0.651], ext: [670, 1095], rimRx: 0.355, rimY: 0.66,  edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
+    { id: 1, zoom: 1.18, name: '황동 향로',   src: 'assets/scenes/scene-1.png', anchor: [0.506, 0.735], body: [436, 0.805], ext: [820, 1150], rimRx: 0.233, rimY: 0.722, edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
+    { id: 2, zoom: 1.22, name: '검은 철 향로', src: 'assets/scenes/scene-2.png', anchor: [0.508, 0.619], body: [660, 0.693], ext: [616, 1135], rimRx: 0.37,  rimY: 0.6,   edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
     { id: 3, name: '청동 향로',   src: 'assets/scenes/scene-3.png', anchor: [0.497, 0.464], body: [612, 0.634], ext: [484, 1100], rimRx: 0.29,  rimY: 0.462, edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] }
   ];
   /* fixed screen anchor for the incense (horizontal centre, ~62% down) */
@@ -707,7 +707,7 @@
      floor shadow would reach within STAGE_PAD of the picker is shrunk instead (sc.fit < 1), ash point kept.
      Recomputed on every resize. */
   var IMG_W = 880, IMG_H = 1168;
-  var BODY_W = 0.17, BODY_MIN = 180, ANCHOR_Y = 0.52, STICK_TOP = 0.18, STAGE_PAD = 0.05;
+  var BODY_W = 0.17, BODY_MIN = 180, ANCHOR_Y = 0.52, ANCHOR_LOW = 0.60, STICK_TOP = 0.18, STAGE_PAD = 0.05;
   var DEBUG = /[?&]debug=1\b/.test(location.search);
   var EXT_UP = 0, EXT_DN = 0;     // the most any censer reaches above / below its ash point, in body widths
   SCENES.forEach(function (sc) {
@@ -720,12 +720,19 @@
     if (!SCENES) return;                         // resize() runs once before the scene list exists
     var top = stageTop, bot = stageBot, hs = Math.max(80, bot - top), m = hs * STAGE_PAD;
     var wref = Math.min(Math.max(W * BODY_W, BODY_MIN), W * 0.9);
-    var ay = H * ANCHOR_Y;                       // the anchor never moves
-    /* a censer that would reach into the controls is shrunk (its ash point stays on the anchor) */
+    var ay = H * ANCHOR_Y;                       // default anchor (a scene without zoom keeps it exactly)
+    /* each scene has its own pose: sc.wref = on-screen body width, sc.ay = where the ash point sits.
+       A zoomed scene is enlarged and its ash point lowered until the base nearly meets the stage floor
+       (never above the default anchor, never below ANCHOR_LOW); a censer that still would reach into
+       the controls is shrunk (its ash point stays put). */
     SCENES.forEach(function (sc) {
+      var z = sc.zoom || 1, wz = wref * z;
       var dn = (sc.ext[1] - sc.anchor[1] * IMG_H) / sc.body[0];   // body widths from ash point to the lowest edge
-      var f = dn > 0 ? Math.min(1, (bot - hs * 0.015 - ay) / (dn * wref)) : 1;
+      var say = ay;
+      if (z > 1 && dn > 0) say = Math.max(ay, Math.min(H * ANCHOR_LOW, bot - hs * 0.015 - dn * wz));
+      var f = dn > 0 ? Math.min(1, (bot - hs * 0.015 - say) / (dn * wz)) : 1;
       sc.fit = f > 0.92 ? 1 : Math.max(0.3, f);   // only the base fades into the floor: a few px of it behind the controls is fine
+      sc.wref = wz; sc.ay = say;
     });
     LAY = { top: top, bot: bot, pad: m, wref: wref, ay: ay };
     if (DEBUG) window.candleLayout = LAY;
@@ -778,7 +785,7 @@
 
   /* where a scene sits on screen: body width = BODY_REF, ash point exactly on the anchor */
   function sceneBox(sc) {
-    var sk = bodyRef() * (sc.fit || 1) / sc.body[0];
+    var sk = (sc.wref || bodyRef()) * (sc.fit || 1) / sc.body[0];
     var iw = IMG_W * sk, ih = IMG_H * sk;
     return { x: anchorX() - sc.anchor[0] * iw, y: anchorY() - sc.anchor[1] * ih, w: iw, h: ih };
   }
@@ -1049,12 +1056,14 @@
     /* scene crossfade (0.3 s): only the photo (and the light its rim catches) changes */
     var scA = SCENES[scenePrev], scB = SCENES[sceneIdx];
     var xf = Math.min(1, Math.max(0, (now - sceneT) / 300)); xf = xf * xf * (3 - 2 * xf);
+    LAY.ay = lerp(scA.ay || LAY.ay, scB.ay || LAY.ay, xf);      // the ash point glides between the two scenes' poses
+    var poseZ = lerp(scA.zoom || 1, scB.zoom || 1, xf);
     var boxA = sceneBox(scA), boxB = sceneBox(scB);
     var rimRx = lerp(scA.rimRx * boxA.w, scB.rimRx * boxB.w, xf);
     var rimY = lerp(boxA.y + scA.rimY * boxA.h, boxB.y + scB.rimY * boxB.h, xf);
     /* the incense is fixed on screen, identical in every scene */
     var cx = anchorX(), stickBase = anchorY();
-    var stW = Math.max(3, 4.6 * S);
+    var stW = Math.max(3, 4.6 * S * poseZ);
     var fullLen = Math.max(40, stickBase - Math.max(H * STICK_TOP, LAY.top + 8));   // fresh stick top at STICK_TOP
     var burnt = state !== 'idle';
     var lit = Math.min(1, scale);
@@ -1198,7 +1207,7 @@
     stepSparks(dt, cx, tipY + ashH - stW * 0.3, S, burnt && lit > 0.05);
     g.globalAlpha = 1;
     if (DEBUG) {   /* ?debug=1: anchor crosshair + W_ref guide at the current scene's widest row + stage band */
-      var bw = bodyRef() * (scB.fit || 1), by = boxB.y + scB.body[1] * boxB.h;
+      var bw = (scB.wref || bodyRef()) * (scB.fit || 1), by = boxB.y + scB.body[1] * boxB.h;
       g.fillStyle = 'rgba(0,255,140,0.9)'; g.font = '12px monospace';
       g.fillText('scene ' + scB.id + ' fit ' + (scB.fit || 1).toFixed(2) + ' bottom ' + Math.round(boxB.y + sc_bottom(scB, boxB)) + ' / stage ' + Math.round(LAY.bot - LAY.pad), 12, LAY.top + 16);
       g.save(); g.lineWidth = 1; g.strokeStyle = 'rgba(255,80,200,0.8)';
