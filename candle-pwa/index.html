@@ -512,13 +512,14 @@
     { id: 3, name: '청동 향로',   src: 'assets/scenes/scene-3.png', anchor: [0.497, 0.464], body: [612, 0.634], ext: [484, 1100], rimRx: 0.29,  rimY: 0.462, edge: [[16,6,2],[16,6,3],[18,7,3],[20,7,3],[17,7,3],[17,7,3],[21,9,4],[32,14,7],[30,13,7]] }
   ];
   /* fixed screen anchor for the incense (horizontal centre, ~62% down) */
-  /* STAGE = the band the censers live in: below the title, above the time picker.
-     Every censer (feet and floor shadow too) must fit inside it with STAGE_PAD margin top and bottom,
-     with the ash point (ANCHOR) at the same screen spot in all scenes. W_ref (shared on-screen body
-     width) is the largest that fits, leaving at least STICK_MIN of the stage above the ash for the
-     incense, and at most BODY_MAX_W of the screen width. Recomputed on every resize. */
+  /* layout, as fractions of the app screen (measured from the small-censer look):
+     BODY_W  = shared on-screen censer-body width (all scenes), at least BODY_MIN px on narrow phones
+     ANCHOR_Y = where the incense meets the ash; STICK_TOP = top of a fresh stick.
+     STAGE = band between the title and the time picker; if the tallest censer (feet and floor
+     shadow included) would reach within STAGE_PAD of the picker, the anchor moves up — never the size.
+     Recomputed on every resize. */
   var IMG_W = 880, IMG_H = 1168;
-  var STAGE_PAD = 0.05, STICK_MIN = 0.40, BODY_MAX_W = 0.78;
+  var BODY_W = 0.17, BODY_MIN = 180, ANCHOR_Y = 0.52, STICK_TOP = 0.18, STAGE_PAD = 0.05;
   var DEBUG = /[?&]debug=1\b/.test(location.search);
   var EXT_UP = 0, EXT_DN = 0;     // the most any censer reaches above / below its ash point, in body widths
   SCENES.forEach(function (sc) {
@@ -529,8 +530,8 @@
   var LAY = { top: 0, bot: 0, wref: 0, ay: 0 };
   function layout() {
     var top = stageTop, bot = stageBot, hs = Math.max(80, bot - top), m = hs * STAGE_PAD;
-    var wref = Math.min((hs - 2 * m) / (EXT_UP + EXT_DN), (hs - 2 * m - hs * STICK_MIN) / EXT_DN, W * BODY_MAX_W);
-    LAY = { top: top, bot: bot, pad: m, wref: Math.max(40, wref), ay: bot - m - EXT_DN * Math.max(40, wref) };
+    var wref = Math.min(Math.max(W * BODY_W, BODY_MIN), W * 0.9);
+    LAY = { top: top, bot: bot, pad: m, wref: wref, ay: Math.min(H * ANCHOR_Y, bot - m - EXT_DN * wref) };
     if (DEBUG) window.candleLayout = LAY;
   }
   function anchorX() { return W / 2; }
@@ -796,7 +797,7 @@
     /* the incense is fixed on screen, identical in every scene */
     var cx = anchorX(), stickBase = anchorY();
     var stW = Math.max(3, 4.6 * S);
-    var fullLen = Math.min(stickBase - Math.max(LAY.top + LAY.pad, Math.min(150, H * 0.18)), 340);   // under the title, room left for smoke
+    var fullLen = Math.max(40, stickBase - Math.max(H * STICK_TOP, LAY.top + 8));   // fresh stick top at STICK_TOP
     var burnt = state !== 'idle';
     var lit = Math.min(1, scale);
     /* flicker: independent smoothed-noise channels at different rates + a rare gentle swell */
