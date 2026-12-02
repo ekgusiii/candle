@@ -65,7 +65,10 @@
   /* darkness the candle can't reach: warm near-black multiplied over the photo (texture shows through),
      clear at the flame, easing out to at most 80% far away; tall ellipse; faint grain against banding */
   #fxVig { inset: 0; width: 100%; height: 100%; mix-blend-mode: multiply;
-    background: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 55%) at var(--vx, 50%) var(--vy, 30%), rgba(26,15,8,0.000) 0.0%, rgba(26,15,8,0.014) 7.1%, rgba(26,15,8,0.053) 14.3%, rgba(26,15,8,0.114) 21.4%, rgba(26,15,8,0.192) 28.6%, rgba(26,15,8,0.279) 35.7%, rgba(26,15,8,0.371) 42.9%, rgba(26,15,8,0.459) 50.0%, rgba(26,15,8,0.541) 57.1%, rgba(26,15,8,0.612) 64.3%, rgba(26,15,8,0.671) 71.4%, rgba(26,15,8,0.718) 78.6%, rgba(26,15,8,0.755) 85.7%, rgba(26,15,8,0.781) 92.9%, rgba(26,15,8,0.800) 100.0%); }
+    background: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 55%) at var(--vx, 50%) var(--vy, 30%), rgba(26,15,8,0.000) 0.0%, rgba(26,15,8,0.014) 7.1%, rgba(26,15,8,0.053) 14.3%, rgba(26,15,8,0.114) 21.4%, rgba(26,15,8,0.192) 28.6%, rgba(26,15,8,0.279) 35.7%, rgba(26,15,8,0.371) 42.9%, rgba(26,15,8,0.459) 50.0%, rgba(26,15,8,0.541) 57.1%, rgba(26,15,8,0.612) 64.3%, rgba(26,15,8,0.671) 71.4%, rgba(26,15,8,0.718) 78.6%, rgba(26,15,8,0.755) 85.7%, rgba(26,15,8,0.781) 92.9%, rgba(26,15,8,0.800) 100.0%); 
+    /* thinner darkness over the bowl (sand, rim, body): candlelight reaches it */
+    -webkit-mask-image: radial-gradient(ellipse var(--brx, 20%) var(--bry, 12%) at var(--bx, 50%) var(--by, 70%), rgba(0,0,0,.4) 0%, rgba(0,0,0,.46) 25%, rgba(0,0,0,.6) 50%, rgba(0,0,0,.78) 72%, rgba(0,0,0,.92) 88%, #000 100%);
+            mask-image: radial-gradient(ellipse var(--brx, 20%) var(--bry, 12%) at var(--bx, 50%) var(--by, 70%), rgba(0,0,0,.4) 0%, rgba(0,0,0,.46) 25%, rgba(0,0,0,.6) 50%, rgba(0,0,0,.78) 72%, rgba(0,0,0,.92) 88%, #000 100%); }
   #fxVig::after { content: ''; position: absolute; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .06 0 0 0 0 .03 .09 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     -webkit-mask-image: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 55%) at var(--vx, 50%) var(--vy, 30%), transparent 0%, rgba(0,0,0,.6) 40%, #000 80%);
             mask-image: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 55%) at var(--vx, 50%) var(--vy, 30%), transparent 0%, rgba(0,0,0,.6) 40%, #000 80%); }
@@ -912,7 +915,13 @@
     fxSet(FX.glow, ex, ey, r * 2, r * 2, a * (0.82 + 0.18 * br) * flick * li);
     var b = Math.max(46, Math.min(W, H) * 0.075) * (0.94 + 0.06 * br) * (0.5 + 0.5 * li);
     fxSet(FX.bloom, ex, ey - b * 0.08, b, b * 1.15, a * 0.85 * flick * li);
-    fxSet(FX.rim, rimX, rimY, rimRx * 2.7, rimRx * 0.85, a * (0.45 + 0.55 * near) * (0.9 + 0.1 * br) * li);
+    fxSet(FX.rim, rimX, rimY, rimRx * 2.15, rimRx * 0.75, a * (0.45 + 0.55 * near) * (0.9 + 0.1 * br) * li);
+    /* light reaching the bowl: brightest at the rim, settling downward; darkness thinned there */
+    var bcy = rimY + rimRx * 0.55;
+    FX.vig.style.setProperty('--bx', (rimX / W * 100).toFixed(1) + '%');
+    FX.vig.style.setProperty('--by', (bcy / H * 100).toFixed(1) + '%');
+    FX.vig.style.setProperty('--brx', (rimRx * 1.05).toFixed(0) + 'px');
+    FX.vig.style.setProperty('--bry', (rimRx * 0.95).toFixed(0) + 'px');
     /* darkness centred on the flame, a slightly tall ellipse reaching past the bowl */
     var vry = Math.max(H * 0.55, (rimY - ey) * 2.2), vrx = Math.max(W * 0.3, vry * 0.72);
     FX.vig.style.setProperty('--vx', (ex / W * 100).toFixed(1) + '%');
