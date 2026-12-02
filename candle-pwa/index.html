@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0a09">
-<meta name="apple-mobile-web-app-title" content="촛불">
+<meta name="apple-mobile-web-app-title" content="촛불" id="metaAppTitle">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -23,7 +23,7 @@
     --amber: #e0b45a;
     --amber-ink: #1c1407;
     --chip: #1a1714;
-    --font: 'Noto Sans KR', system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+    --font: 'Noto Sans KR', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Hiragino Sans', 'PingFang SC', 'Noto Sans JP', 'Noto Sans SC', sans-serif;
     color-scheme: dark;
     /* background while the incense is lit (start / end screens are unaffected) */
     --lit-bg-glow: 255, 125, 50;        /* warm reddish-brown room light (hue) */
@@ -84,8 +84,8 @@
   .sheet-head { display: flex; justify-content: space-between; align-items: center; font-size: 15px; letter-spacing: .06em; }
   #sheetClose { font: 300 24px/1 var(--font); color: var(--ink-dim); background: none; border: 0; cursor: pointer; padding: 4px 8px; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-  .row .lab { font-size: 13px; color: var(--ink-dim); min-width: 40px; }
-  .opts { display: flex; gap: 6px; }
+  .row .lab { font-size: 13px; color: var(--ink-dim); min-width: 40px; white-space: nowrap; }
+  .opts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .opts button {
     font: 400 13px var(--font); color: var(--ink-dim); background: none; border: 0; border-radius: 8px;
     padding: 8px 12px; cursor: pointer; opacity: .6;
@@ -145,63 +145,70 @@
 </head>
 <body>
 <div id="app">
-  <canvas id="cv" aria-label="피어오르는 향"></canvas>
+  <canvas id="cv" data-i18n-aria="smoke" aria-label="피어오르는 향"></canvas>
   <div class="fx" id="fxVig" aria-hidden="true"></div>
   <div class="fx" id="fxRim" aria-hidden="true"></div>
   <div class="fx" id="fxGlow" aria-hidden="true"></div>
   <div class="fx" id="fxBloom" aria-hidden="true"></div>
 
   <header>
-    <h1>촛불</h1>
-    <button id="gear" type="button" aria-label="설정" aria-haspopup="dialog" aria-expanded="false">
+    <h1 data-i18n="title">촛불</h1>
+    <button id="gear" type="button" data-i18n-aria="settings" aria-label="설정" aria-haspopup="dialog" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
   </header>
 
   <div class="panel" id="idleUI">
     <div class="lens">
-      <div class="seg" role="radiogroup" aria-label="향 피우는 시간">
-        <button type="button" role="radio" data-min="1">1분</button>
-        <button type="button" role="radio" data-min="3">3분</button>
-        <button type="button" role="radio" data-min="10">10분</button>
-        <button type="button" role="radio" data-min="custom">직접</button>
+      <div class="seg" role="radiogroup" data-i18n-aria="lenGroup" aria-label="향 피우는 시간">
+        <button type="button" role="radio" data-min="1" data-i18n="min1">1분</button>
+        <button type="button" role="radio" data-min="3" data-i18n="min3">3분</button>
+        <button type="button" role="radio" data-min="10" data-i18n="min10">10분</button>
+        <button type="button" role="radio" data-min="custom" data-i18n="custom">직접</button>
       </div>
       <label class="custom" id="customRow" hidden>
-        <input id="customMin" type="number" inputmode="numeric" min="0" max="60" step="1" value="5" aria-label="분 직접 입력">
-        분
-        <input id="customSec" type="number" inputmode="numeric" min="0" max="59" step="1" value="0" aria-label="초 직접 입력">
-        초
+        <input id="customMin" type="number" inputmode="numeric" min="0" max="60" step="1" value="5" data-i18n-aria="minInput" aria-label="분 직접 입력">
+        <span data-i18n="unitMin">분</span>
+        <input id="customSec" type="number" inputmode="numeric" min="0" max="59" step="1" value="0" data-i18n-aria="secInput" aria-label="초 직접 입력">
+        <span data-i18n="unitSec">초</span>
       </label>
-      <div class="scenes" role="radiogroup" aria-label="향로 선택">
-        <button type="button" role="radio" data-scene="4" aria-label="도자기 그릇" style="background-image:url(assets/scenes/scene-4.png)"></button>
-        <button type="button" role="radio" data-scene="1" aria-label="황동 향로" style="background-image:url(assets/scenes/scene-1.png)"></button>
-        <button type="button" role="radio" data-scene="2" aria-label="검은 철 향로" style="background-image:url(assets/scenes/scene-2.png)"></button>
-        <button type="button" role="radio" data-scene="3" aria-label="청동 향로" style="background-image:url(assets/scenes/scene-3.png)"></button>
+      <div class="scenes" role="radiogroup" data-i18n-aria="censerGroup" aria-label="향로 선택">
+        <button type="button" role="radio" data-scene="4" data-i18n-aria="s4" aria-label="도자기 그릇" style="background-image:url(assets/scenes/scene-4.png)"></button>
+        <button type="button" role="radio" data-scene="1" data-i18n-aria="s1" aria-label="황동 향로" style="background-image:url(assets/scenes/scene-1.png)"></button>
+        <button type="button" role="radio" data-scene="2" data-i18n-aria="s2" aria-label="검은 철 향로" style="background-image:url(assets/scenes/scene-2.png)"></button>
+        <button type="button" role="radio" data-scene="3" data-i18n-aria="s3" aria-label="청동 향로" style="background-image:url(assets/scenes/scene-3.png)"></button>
       </div>
     </div>
-    <button id="start" type="button">불 켜기</button>
+    <button id="start" type="button" data-i18n="start">불 켜기</button>
   </div>
 
   <div class="panel" id="runUI" hidden>
     <div id="time">1:00</div>
     <div id="guide" hidden><span></span><span></span></div>
-    <div id="hint">연기를 바라보세요</div>
-    <button id="stop" type="button">세션 종료</button>
+    <div id="hint" data-i18n="hint">연기를 바라보세요</div>
+    <button id="stop" type="button" data-i18n="stop">세션 종료</button>
   </div>
 
   <div id="sheet" hidden>
     <div class="sheet-bg" id="sheetBg"></div>
-    <div class="sheet-card" role="dialog" aria-label="설정">
-      <div class="sheet-head"><span>설정</span><button id="sheetClose" type="button" aria-label="닫기">×</button></div>
-      <div class="row"><span class="lab">소리</span>
-        <div class="opts" id="optSound" role="radiogroup" aria-label="소리">
-          <button type="button" role="radio" data-sound="1">켬</button>
-          <button type="button" role="radio" data-sound="0">끔</button>
+    <div class="sheet-card" role="dialog" data-i18n-aria="settings" aria-label="설정">
+      <div class="sheet-head"><span data-i18n="settings">설정</span><button id="sheetClose" type="button" data-i18n-aria="close" aria-label="닫기">×</button></div>
+      <div class="row"><span class="lab" data-i18n="sound">소리</span>
+        <div class="opts" id="optSound" role="radiogroup" data-i18n-aria="sound" aria-label="소리">
+          <button type="button" role="radio" data-sound="1" data-i18n="on">켬</button>
+          <button type="button" role="radio" data-sound="0" data-i18n="off">끔</button>
         </div></div>
-      <div class="row"><span class="lab">안내</span>
-        <div class="opts" id="optGuide" role="radiogroup" aria-label="안내 방식">
-          <button type="button" role="radio" data-guide="look">연기 바라보기</button>
-          <button type="button" role="radio" data-guide="mind">마음 심지 안내</button>
+      <div class="row"><span class="lab" data-i18n="guide">안내</span>
+        <div class="opts" id="optGuide" role="radiogroup" data-i18n-aria="guideMode" aria-label="안내 방식">
+          <button type="button" role="radio" data-guide="look" data-i18n="guideLook">연기 바라보기</button>
+          <button type="button" role="radio" data-guide="mind" data-i18n="guideMind">마음 심지 안내</button>
+        </div></div>
+      <div class="row"><span class="lab" data-i18n="language">언어</span>
+        <div class="opts" id="optLang" role="radiogroup" data-i18n-aria="language" aria-label="언어">
+          <button type="button" role="radio" data-lang="ko" lang="ko">한국어</button>
+          <button type="button" role="radio" data-lang="en" lang="en">English</button>
+          <button type="button" role="radio" data-lang="ja" lang="ja">日本語</button>
+          <button type="button" role="radio" data-lang="zh" lang="zh">中文</button>
         </div></div>
     </div>
   </div>
@@ -237,6 +244,57 @@
   /* how strongly the ember / smoke react to the background sound (0 = off, 1 = default) */
   var REACTIVITY = 1.0;
 
+  /* ---------- language ---------- */
+  var I18N = {
+    ko: { title: '촛불', smoke: '피어오르는 향', settings: '설정', close: '닫기', lenGroup: '향 피우는 시간',
+      min1: '1분', min3: '3분', min10: '10분', custom: '직접', unitMin: '분', unitSec: '초', minInput: '분 직접 입력', secInput: '초 직접 입력',
+      censerGroup: '향로 선택', s4: '도자기 그릇', s1: '황동 향로', s2: '검은 철 향로', s3: '청동 향로',
+      start: '불 켜기', hint: '연기를 바라보세요', stop: '세션 종료', done: '고요해졌어요',
+      sound: '소리', on: '켬', off: '끔', guide: '안내', guideMode: '안내 방식', guideLook: '연기 바라보기', guideMind: '마음 심지 안내', language: '언어',
+      lines: ['지금 외부의 것을 뒤로하고,\n나의 마음 심지에 집중해보세요.', '내 마음의 심지가 활활 타오릅니다.', '마음 심지가 타오를수록\n나는 평온해집니다.', '외부의 잡음을 최소화합니다.', '내면의 소음을 고요히 합니다.', '마음의 파도가 잔잔해집니다.', '고요해집니다.', '지금, 여기에 고요히 머뭅니다.', '나의 마음 심지에 집중합니다.'] },
+    en: { title: 'Candle', smoke: 'Rising incense smoke', settings: 'Settings', close: 'Close', lenGroup: 'Burn time',
+      min1: '1 min', min3: '3 min', min10: '10 min', custom: 'Custom', unitMin: 'min', unitSec: 'sec', minInput: 'Minutes', secInput: 'Seconds',
+      censerGroup: 'Choose a burner', s4: 'Ceramic bowl', s1: 'Brass censer', s2: 'Black iron censer', s3: 'Bronze censer',
+      start: 'Light', hint: 'Watch the smoke', stop: 'End session', done: 'All is still',
+      sound: 'Sound', on: 'On', off: 'Off', guide: 'Guide', guideMode: 'Guide mode', guideLook: 'Watch the smoke', guideMind: 'Inner wick', language: 'Language',
+      lines: ['Set the outside world aside,\nand focus on your inner wick.', 'The wick of your mind burns bright.', 'As the inner wick burns,\nI grow calm.', 'Outside noise fades.', 'The noise within grows quiet.', 'The waves of the mind settle.', 'Stillness.', 'Resting quietly, here and now.', 'I focus on my inner wick.'] },
+    ja: { title: 'キャンドル', smoke: '立ちのぼる香の煙', settings: '設定', close: '閉じる', lenGroup: '香を焚く時間',
+      min1: '1分', min3: '3分', min10: '10分', custom: '自分で', unitMin: '分', unitSec: '秒', minInput: '分を入力', secInput: '秒を入力',
+      censerGroup: '香炉を選ぶ', s4: '陶器の器', s1: '真鍮の香炉', s2: '黒鉄の香炉', s3: '青銅の香炉',
+      start: '火をつける', hint: '煙を見つめてください', stop: 'セッション終了', done: '静かになりました',
+      sound: '音', on: 'オン', off: 'オフ', guide: 'ガイド', guideMode: 'ガイドの種類', guideLook: '煙を見つめる', guideMind: '心の芯ガイド', language: '言語',
+      lines: ['外のことは脇に置いて、\n心の芯に集中してみましょう。', '心の芯が静かに燃え上がります。', '心の芯が燃えるほど、\n私は穏やかになります。', '外の雑音を遠ざけます。', '内なる騒がしさを静めます。', '心の波が穏やかになります。', '静かになります。', '今、ここに静かにとどまります。', '心の芯に集中します。'] },
+    zh: { title: '烛火', smoke: '袅袅升起的香烟', settings: '设置', close: '关闭', lenGroup: '燃香时间',
+      min1: '1分钟', min3: '3分钟', min10: '10分钟', custom: '自定义', unitMin: '分', unitSec: '秒', minInput: '输入分钟', secInput: '输入秒数',
+      censerGroup: '选择香炉', s4: '陶碗', s1: '黄铜香炉', s2: '黑铁香炉', s3: '青铜香炉',
+      start: '点燃', hint: '请凝视烟雾', stop: '结束', done: '归于宁静',
+      sound: '声音', on: '开', off: '关', guide: '引导', guideMode: '引导方式', guideLook: '凝视烟雾', guideMind: '心灯引导', language: '语言',
+      lines: ['把外界放在一边，\n专注于你的心灯。', '心灯静静地燃起。', '心灯越旺，\n我越平静。', '外界的杂音渐渐远去。', '内心的喧嚣归于平静。', '心里的波浪渐渐平息。', '一切归于宁静。', '此刻，安然停留在这里。', '我专注于我的心灯。'] }
+  };
+  var LANGS = ['ko', 'en', 'ja', 'zh'];
+  var lang = 'ko';
+  try {
+    var sl = localStorage.getItem('candle.lang');
+    if (LANGS.indexOf(sl) >= 0) lang = sl;
+    else {
+      var nl = String(navigator.language || 'ko').slice(0, 2).toLowerCase();
+      if (LANGS.indexOf(nl) >= 0) lang = nl;
+    }
+  } catch (e) {}
+  function tr(k) { return I18N[lang][k]; }
+  function setHint(k) {
+    if (k) { elHint.setAttribute('data-i18n', k); elHint.textContent = tr(k); }
+    else { elHint.removeAttribute('data-i18n'); elHint.textContent = ''; }
+  }
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.title = tr('title');
+    document.getElementById('metaAppTitle').setAttribute('content', tr('title'));
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) { el.textContent = tr(el.getAttribute('data-i18n')); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-aria]'), function (el) { el.setAttribute('aria-label', tr(el.getAttribute('data-i18n-aria'))); });
+    Array.prototype.forEach.call(document.querySelectorAll('#optLang button'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-lang') === lang)); });
+  }
+
   /* ---------- settings ---------- */
   var PRESETS = [1, 3, 10];
   var guide = 'look';                                   // 'look' | 'mind'
@@ -265,6 +323,14 @@
     soundBtns.forEach(function (b) { b.setAttribute('aria-checked', String((b.getAttribute('data-sound') === '1') === soundOn)); });
   }
   renderSettings();
+  applyLang();
+  Array.prototype.forEach.call(document.querySelectorAll('#optLang button'), function (b) {
+    b.addEventListener('click', function () {
+      lang = b.getAttribute('data-lang');
+      try { localStorage.setItem('candle.lang', lang); } catch (e) {}
+      applyLang();
+    });
+  });
 
   /* ---------- canvas ---------- */
   var W = 0, H = 0, dpr = 1;
@@ -308,28 +374,18 @@
   function showRun() { idleUI.hidden = true; runUI.hidden = false; }
 
   /* ---------- guide lines ("마음 심지 안내") ---------- */
-  var GUIDE = [
-    '지금 외부의 것을 뒤로하고,\n나의 마음 심지에 집중해보세요.',
-    '내 마음의 심지가 활활 타오릅니다.',
-    '마음 심지가 타오를수록\n나는 평온해집니다.',
-    '외부의 잡음을 최소화합니다.',
-    '내면의 소음을 고요히 합니다.',
-    '마음의 파도가 잔잔해집니다.',
-    '고요해집니다.',
-    '지금, 여기에 고요히 머뭅니다.',
-    '나의 마음 심지에 집중합니다.'
-  ];
-  var guideLines = GUIDE, guideIdx = -1;
+  var GUIDE_N = 9;                        // number of guide lines (same in every language)
+  var guideLines = [], guideIdx = -1;      // guideLines holds line indices; text comes from the current language
   function pickGuide(durSec) {            // shorter sessions get fewer lines (≥ ~8 s each)
-    var n = Math.max(3, Math.min(GUIDE.length, Math.floor(durSec / 8)));
+    var n = Math.max(3, Math.min(GUIDE_N, Math.floor(durSec / 8)));
     var out = [];
-    for (var i = 0; i < n; i++) out.push(GUIDE[Math.round(i * (GUIDE.length - 1) / (n - 1))]);
+    for (var i = 0; i < n; i++) out.push(Math.round(i * (GUIDE_N - 1) / (n - 1)));
     return out;
   }
   function showGuide(i) {                 // cross-fade: the old line dims while the next one comes in
     guideIdx = i;
     var from = gLayers[gTop], to = gLayers[1 - gTop]; gTop = 1 - gTop;
-    to.textContent = guideLines[i]; void to.offsetWidth;
+    to.textContent = tr('lines')[guideLines[i]]; void to.offsetWidth;
     to.style.opacity = 1; from.style.opacity = 0;
   }
   function begin() {
@@ -340,8 +396,8 @@
     elTime.textContent = fmt(seconds());
     guideIdx = -1; elGuide.style.opacity = 1;
     gLayers[0].style.opacity = gLayers[1].style.opacity = 0; gTop = 1;
-    if (guide === 'mind') { guideLines = pickGuide(seconds()); elGuide.hidden = false; elHint.hidden = true; elHint.textContent = ''; showGuide(0); }
-    else { elGuide.hidden = true; elHint.hidden = false; elHint.textContent = '연기를 바라보세요'; }
+    if (guide === 'mind') { guideLines = pickGuide(seconds()); elGuide.hidden = false; elHint.hidden = true; setHint(''); showGuide(0); }
+    else { elGuide.hidden = true; elHint.hidden = false; setHint('hint'); }
     showRun();
     audioStart();
     setState('igniting', now);
@@ -350,7 +406,7 @@
   function startDying(now) {
     if (state !== 'igniting' && state !== 'burning') return;
     setState('dying', now);
-    elTime.hidden = true; elStop.hidden = true; elHint.textContent = '';
+    elTime.hidden = true; elStop.hidden = true; setHint('');
     if (!elGuide.hidden) { elGuide.style.opacity = 0; setTimeout(function () { elGuide.hidden = true; elGuide.style.opacity = 1; }, 700); }
     audioFade();
   }
@@ -967,7 +1023,7 @@
     }
     if (state === 'dying') {
       var ud = (now - tState) / 800;
-      if (ud >= 1) { setState('out', now); tOut = now; elHint.textContent = '고요해졌어요'; elHint.hidden = false; releaseWake(); scale = 0; }
+      if (ud >= 1) { setState('out', now); tOut = now; setHint('done'); elHint.hidden = false; releaseWake(); scale = 0; }
       else { scale = Math.pow(1 - ud, 1.5); emit = 1 - ud * 0.6; }
     }
     if (state === 'out') {
