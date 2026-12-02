@@ -121,10 +121,10 @@
         분 <small>(1–60)</small>
       </label>
       <div class="scenes" role="radiogroup" aria-label="향로 선택">
+        <button type="button" role="radio" data-scene="4" aria-label="도자기 그릇" style="background-image:url(assets/scenes/scene-4.png)"></button>
         <button type="button" role="radio" data-scene="1" aria-label="황동 향로" style="background-image:url(assets/scenes/scene-1.png)"></button>
         <button type="button" role="radio" data-scene="2" aria-label="검은 철 향로" style="background-image:url(assets/scenes/scene-2.png)"></button>
         <button type="button" role="radio" data-scene="3" aria-label="청동 향로" style="background-image:url(assets/scenes/scene-3.png)"></button>
-        <button type="button" role="radio" data-scene="4" aria-label="도자기 그릇" style="background-image:url(assets/scenes/scene-4.png)"></button>
       </div>
     </div>
     <button id="start" type="button">불 켜기</button>
@@ -481,19 +481,22 @@
   }
 
   /* ---------- scenes ----------
-     Photos (880x1168, 3:4) of an empty censer with ash. All positions are fractions of the image:
-       ash:      where the incense stands in the ash (x, y)
-       rimRx/rimY: half-width and height of the rim (for the warm light it catches)
-       feet:     lowest point of the censer, anchored above the controls
-       stickLen: incense height at the start, as a fraction of the image height
-       smokeTop: highest point the smoke reaches before fading (negative = above the photo)
-       edge:     photo side-edge colours top to bottom, used to fill the screen around it seamlessly */
+     Photos (880x1168, 3:4) of an empty censer with ash. The incense never moves: it always stands
+     at a fixed screen anchor, and each photo is shifted / scaled so its ash point lands there.
+       anchor:   where the incense stands in the ash, as fractions of the image (x, y)
+       scale:    photo size, relative to the ceramic bowl, so all rims look about the same width
+       rimRx/rimY: rim half-width and height in the image (for the warm light it catches)
+       edge:     photo side-edge colours top to bottom, used to fill the screen around it seamlessly
+     The first entry is the default; the choice is not remembered between visits. */
   var SCENES = [
-    { id: 1, name: '황동 향로',   src: 'assets/scenes/scene-1.png', ash: [0.506, 0.735], rimRx: 0.236, rimY: 0.722, feet: 0.965, stickLen: 0.56, smokeTop: -0.25, edge: [[11,0,0],[14,0,0],[16,0,0],[17,1,1],[17,0,0],[14,0,0],[13,0,0],[15,0,0],[21,1,0]] },
-    { id: 2, name: '검은 철 향로', src: 'assets/scenes/scene-2.png', ash: [0.508, 0.619], rimRx: 0.37,  rimY: 0.6,   feet: 0.95,  stickLen: 0.5,  smokeTop: -0.25, edge: [[9,0,1],[12,0,0],[16,0,0],[13,0,0],[11,0,0],[11,0,0],[12,0,0],[25,3,0],[22,2,0]] },
-    { id: 3, name: '청동 향로',   src: 'assets/scenes/scene-3.png', ash: [0.497, 0.464], rimRx: 0.29,  rimY: 0.462, feet: 0.93,  stickLen: 0.44, smokeTop: -0.25, edge: [[16,6,2],[16,6,3],[18,7,3],[20,7,3],[17,7,3],[17,7,3],[21,9,4],[32,14,7],[30,13,7]] },
-    { id: 4, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', ash: [0.498, 0.704], rimRx: 0.355, rimY: 0.66,  feet: 0.92,  stickLen: 0.54, smokeTop: -0.25, edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] }
+    { id: 4, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', anchor: [0.498, 0.704], scale: 1.0,  rimRx: 0.355, rimY: 0.66,  edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
+    { id: 1, name: '황동 향로',   src: 'assets/scenes/scene-1.png', anchor: [0.506, 0.735], scale: 1.52, rimRx: 0.233, rimY: 0.722, edge: [[11,0,0],[14,0,0],[16,0,0],[17,1,1],[17,0,0],[14,0,0],[13,0,0],[15,0,0],[21,1,0]] },
+    { id: 2, name: '검은 철 향로', src: 'assets/scenes/scene-2.png', anchor: [0.508, 0.619], scale: 0.96, rimRx: 0.37,  rimY: 0.6,   edge: [[9,0,1],[12,0,0],[16,0,0],[13,0,0],[11,0,0],[11,0,0],[12,0,0],[25,3,0],[22,2,0]] },
+    { id: 3, name: '청동 향로',   src: 'assets/scenes/scene-3.png', anchor: [0.497, 0.464], scale: 1.0,  rimRx: 0.29,  rimY: 0.462, edge: [[16,6,2],[16,6,3],[18,7,3],[20,7,3],[17,7,3],[17,7,3],[21,9,4],[32,14,7],[30,13,7]] }
   ];
+  /* fixed screen anchor for the incense (horizontal centre, ~62% down) */
+  function anchorX() { return W / 2; }
+  function anchorY() { return H * 0.62; }
   var IMG_W = 880, IMG_H = 1168;
   /* preload every photo and keep a copy with feathered edges, so it melts into the fill colour */
   SCENES.forEach(function (sc) {
@@ -520,11 +523,7 @@
     im.onerror = function () { sc.img = null; };
     im.src = sc.src;
   });
-  var sceneIdx = 0, scenePrev = 0, sceneT = -1e9;
-  try {
-    var ss = parseInt(localStorage.getItem('candle.scene'), 10);
-    for (var q = 0; q < SCENES.length; q++) if (SCENES[q].id === ss) { sceneIdx = scenePrev = q; }
-  } catch (e) {}
+  var sceneIdx = 0, scenePrev = 0, sceneT = -1e9;       // always start on the first scene
   var sceneBtns = Array.prototype.slice.call(document.querySelectorAll('.scenes button'));
   function renderScenes() {
     sceneBtns.forEach(function (b) { b.setAttribute('aria-checked', String(Number(b.getAttribute('data-scene')) === SCENES[sceneIdx].id)); });
@@ -535,21 +534,18 @@
       var id = Number(b.getAttribute('data-scene'));
       for (var i = 0; i < SCENES.length; i++) if (SCENES[i].id === id && i !== sceneIdx) {
         scenePrev = sceneIdx; sceneIdx = i; sceneT = performance.now();
-        try { localStorage.setItem('candle.scene', String(id)); } catch (e) {}
       }
       renderScenes();
     });
   });
   renderScenes();
 
-  /* where a scene sits on screen: contained, feet anchored above the controls */
+  /* where a scene sits on screen: its ash point on the fixed anchor, sized by its scale */
   function sceneBox(sc) {
-    var baseY = Math.min(H * 0.8, H - 245);   // leaves room for the start-screen controls
-    var tipRoom = Math.min(150, H * 0.18);                 // keep the fresh incense tip below the title
-    var sk = Math.min(W / IMG_W, baseY / (sc.feet * IMG_H),
-                      (baseY - tipRoom) / ((sc.feet - sc.ash[1] + sc.stickLen) * IMG_H));
+    var rimPx = Math.min(W * 0.22, H * 0.11);             // on-screen rim half-width of the reference bowl
+    var sk = rimPx / (SCENES[0].rimRx * IMG_W) * sc.scale;
     var iw = IMG_W * sk, ih = IMG_H * sk;
-    return { x: (W - iw) / 2, y: baseY - sc.feet * ih, w: iw, h: ih };
+    return { x: anchorX() - sc.anchor[0] * iw, y: anchorY() - sc.anchor[1] * ih, w: iw, h: ih };
   }
   function lerp(a, b, k) { return a + (b - a) * k; }
   function mixRGB(a, b, k) { return [Math.round(lerp(a[0], b[0], k)), Math.round(lerp(a[1], b[1], k)), Math.round(lerp(a[2], b[2], k))]; }
@@ -736,18 +732,17 @@
 
     /* geometry */
     var S = Math.max(0.6, Math.min(1.4, H / 800));
-    /* scene crossfade (0.3 s); positions blend with it */
+    /* scene crossfade (0.3 s): only the photo (and the light its rim catches) changes */
     var scA = SCENES[scenePrev], scB = SCENES[sceneIdx];
     var xf = Math.min(1, Math.max(0, (now - sceneT) / 300)); xf = xf * xf * (3 - 2 * xf);
     var boxA = sceneBox(scA), boxB = sceneBox(scB);
-    var bx_ = function (sc, bx, fx) { return bx.x + fx * bx.w; }, by_ = function (sc, bx, fy) { return bx.y + fy * bx.h; };   // image fraction -> screen
-    var cx = lerp(bx_(scA, boxA, scA.ash[0]), bx_(scB, boxB, scB.ash[0]), xf);
-    var stickBase = lerp(by_(scA, boxA, scA.ash[1]), by_(scB, boxB, scB.ash[1]), xf);
-    var imgH = lerp(boxA.h, boxB.h, xf);
-    var rimRx = lerp(scA.rimRx * boxA.w, scB.rimRx * boxB.w, xf), rimY = lerp(by_(scA, boxA, scA.rimY), by_(scB, boxB, scB.rimY), xf);
-    var smokeTop = Math.max(50, lerp(by_(scA, boxA, scA.smokeTop), by_(scB, boxB, scB.smokeTop), xf));
-    var stW = Math.max(3, imgH * 0.0089);
-    var fullLen = lerp(scA.stickLen * boxA.h, scB.stickLen * boxB.h, xf);
+    var rimRx = lerp(scA.rimRx * boxA.w, scB.rimRx * boxB.w, xf);
+    var rimY = lerp(boxA.y + scA.rimY * boxA.h, boxB.y + scB.rimY * boxB.h, xf);
+    /* the incense is fixed on screen, identical in every scene */
+    var cx = anchorX(), stickBase = anchorY();
+    var smokeTop = 50;
+    var stW = Math.max(3, 4.6 * S);
+    var fullLen = Math.min(stickBase - Math.min(150, H * 0.18), 340);
     var burnt = state !== 'idle';
     var lit = Math.min(1, scale);
     /* flicker: independent smoothed-noise channels at different rates + a rare gentle swell */
