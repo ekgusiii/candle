@@ -66,9 +66,9 @@
      clear at the flame, easing out to at most 80% far away; tall ellipse; faint grain against banding */
   #fxVig { inset: 0; width: 100%; height: 100%; mix-blend-mode: multiply;
     background: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 55%) at var(--vx, 50%) var(--vy, 30%), rgba(26,15,8,0.000) 0.0%, rgba(26,15,8,0.014) 7.1%, rgba(26,15,8,0.053) 14.3%, rgba(26,15,8,0.114) 21.4%, rgba(26,15,8,0.192) 28.6%, rgba(26,15,8,0.279) 35.7%, rgba(26,15,8,0.371) 42.9%, rgba(26,15,8,0.459) 50.0%, rgba(26,15,8,0.541) 57.1%, rgba(26,15,8,0.612) 64.3%, rgba(26,15,8,0.671) 71.4%, rgba(26,15,8,0.718) 78.6%, rgba(26,15,8,0.755) 85.7%, rgba(26,15,8,0.781) 92.9%, rgba(26,15,8,0.800) 100.0%); 
-    /* thinner darkness over the bowl (sand, rim, body): candlelight reaches it */
-    -webkit-mask-image: radial-gradient(ellipse var(--brx, 20%) var(--bry, 12%) at var(--bx, 50%) var(--by, 70%), rgba(0,0,0,.4) 0%, rgba(0,0,0,.46) 25%, rgba(0,0,0,.6) 50%, rgba(0,0,0,.78) 72%, rgba(0,0,0,.92) 88%, #000 100%);
-            mask-image: radial-gradient(ellipse var(--brx, 20%) var(--bry, 12%) at var(--bx, 50%) var(--by, 70%), rgba(0,0,0,.4) 0%, rgba(0,0,0,.46) 25%, rgba(0,0,0,.6) 50%, rgba(0,0,0,.78) 72%, rgba(0,0,0,.92) 88%, #000 100%); }
+    /* no darkness on the bowl itself, easing back in smoothly and widely so no ring or edge shows */
+    -webkit-mask-image: radial-gradient(ellipse var(--brx, 20%) var(--bry, 12%) at var(--bx, 50%) var(--by, 70%), rgba(0,0,0,0.000) 0%, rgba(0,0,0,0.028) 10%, rgba(0,0,0,0.104) 20%, rgba(0,0,0,0.216) 30%, rgba(0,0,0,0.352) 40%, rgba(0,0,0,0.500) 50%, rgba(0,0,0,0.648) 60%, rgba(0,0,0,0.784) 70%, rgba(0,0,0,0.896) 80%, rgba(0,0,0,0.972) 90%, rgba(0,0,0,1.000) 100%);
+            mask-image: radial-gradient(ellipse var(--brx, 20%) var(--bry, 12%) at var(--bx, 50%) var(--by, 70%), rgba(0,0,0,0.000) 0%, rgba(0,0,0,0.028) 10%, rgba(0,0,0,0.104) 20%, rgba(0,0,0,0.216) 30%, rgba(0,0,0,0.352) 40%, rgba(0,0,0,0.500) 50%, rgba(0,0,0,0.648) 60%, rgba(0,0,0,0.784) 70%, rgba(0,0,0,0.896) 80%, rgba(0,0,0,0.972) 90%, rgba(0,0,0,1.000) 100%); }
   #fxVig::after { content: ''; position: absolute; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .06 0 0 0 0 .03 .09 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     -webkit-mask-image: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 55%) at var(--vx, 50%) var(--vy, 30%), transparent 0%, rgba(0,0,0,.6) 40%, #000 80%);
             mask-image: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 55%) at var(--vx, 50%) var(--vy, 30%), transparent 0%, rgba(0,0,0,.6) 40%, #000 80%); }
@@ -920,8 +920,8 @@
     var bcy = rimY + rimRx * 0.55;
     FX.vig.style.setProperty('--bx', (rimX / W * 100).toFixed(1) + '%');
     FX.vig.style.setProperty('--by', (bcy / H * 100).toFixed(1) + '%');
-    FX.vig.style.setProperty('--brx', (rimRx * 1.05).toFixed(0) + 'px');
-    FX.vig.style.setProperty('--bry', (rimRx * 0.95).toFixed(0) + 'px');
+    FX.vig.style.setProperty('--brx', (rimRx * 2.3).toFixed(0) + 'px');
+    FX.vig.style.setProperty('--bry', (rimRx * 1.7).toFixed(0) + 'px');
     /* darkness centred on the flame, a slightly tall ellipse reaching past the bowl */
     var vry = Math.max(H * 0.55, (rimY - ey) * 2.2), vrx = Math.max(W * 0.3, vry * 0.72);
     FX.vig.style.setProperty('--vx', (ex / W * 100).toFixed(1) + '%');
@@ -1038,14 +1038,6 @@
     if (lit > 0.01) {
       g.fillStyle = radial(cx, tipY + ashH, Math.max(W, H) * 0.6, 'rgba(' + LIT_GLOW + ',' + (LIT_GLOW_A * lit * flick * kRoom).toFixed(3) + ')');
       g.fillRect(0, 0, W, H);
-      var bR = Math.min(W, H) * 0.42, bcy = H * 0.36;
-      for (var bi = 0; bi < bokeh.length; bi++) {
-        var bk = bokeh[bi];
-        var bx = cx + bk.ax * W * 0.1 + Math.cos(bk.a) * bR, by = bcy + Math.sin(bk.a) * bR * 0.95;
-        var ba = 0.13 * lit * (0.7 + 0.3 * Math.sin(t * 0.8 + bk.ph));
-        g.fillStyle = radial(bx, by, 9 * S, 'rgba(255,190,90,' + ba.toFixed(3) + ')');
-        g.fillRect(bx - 10 * S, by - 10 * S, 20 * S, 20 * S);
-      }
       /* vignette: darker the farther from the ember */
       var vR = Math.max(W, H) * 0.75, vg = g.createRadialGradient(cx, tipY + ashH, 0, cx, tipY + ashH, vR);
       vg.addColorStop(0, 'rgba(' + LIT_VIG + ',0)'); vg.addColorStop(0.16, 'rgba(' + LIT_VIG + ',0)');
