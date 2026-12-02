@@ -75,6 +75,14 @@
   #customMin { -webkit-user-select: text; user-select: text; }
   #customMin:focus { outline: none; border-color: var(--amber); }
   .custom small { font-size: 12px; opacity: .7; }
+  .scenes { display: flex; gap: 8px; }
+  .scenes button {
+    width: 30px; height: 40px; padding: 0; cursor: pointer;
+    border: 1px solid #2c2620; border-radius: 7px; opacity: .55;
+    background: var(--chip) center / cover no-repeat;
+    transition: opacity .2s, border-color .2s;
+  }
+  .scenes button[aria-checked="true"] { opacity: 1; border-color: var(--amber); }
   #start {
     width: 100%; max-width: 420px; height: 54px;
     font: 500 16px var(--font); color: var(--amber-ink);
@@ -112,6 +120,12 @@
         <input id="customMin" type="number" inputmode="numeric" min="1" max="60" step="1" value="5" aria-label="분 직접 입력">
         분 <small>(1–60)</small>
       </label>
+      <div class="scenes" role="radiogroup" aria-label="향로 선택">
+        <button type="button" role="radio" data-scene="1" aria-label="황동 향로" style="background-image:url(assets/scenes/scene-1.png)"></button>
+        <button type="button" role="radio" data-scene="2" aria-label="검은 철 향로" style="background-image:url(assets/scenes/scene-2.png)"></button>
+        <button type="button" role="radio" data-scene="3" aria-label="청동 향로" style="background-image:url(assets/scenes/scene-3.png)"></button>
+        <button type="button" role="radio" data-scene="4" aria-label="도자기 그릇" style="background-image:url(assets/scenes/scene-4.png)"></button>
+      </div>
     </div>
     <button id="start" type="button">불 켜기</button>
   </div>
@@ -466,6 +480,85 @@
     react.wob = react.wobA * (fa < 0 ? 0 : Math.exp(-fa / 260));
   }
 
+  /* ---------- scenes ----------
+     Photos (880x1168, 3:4) of an empty censer with ash. All positions are fractions of the image:
+       ash:      where the incense stands in the ash (x, y)
+       rimRx/rimY: half-width and height of the rim (for the warm light it catches)
+       feet:     lowest point of the censer, anchored above the controls
+       stickLen: incense height at the start, as a fraction of the image height
+       smokeTop: highest point the smoke reaches before fading (negative = above the photo)
+       edge:     photo side-edge colours top to bottom, used to fill the screen around it seamlessly */
+  var SCENES = [
+    { id: 1, name: '황동 향로',   src: 'assets/scenes/scene-1.png', ash: [0.506, 0.735], rimRx: 0.236, rimY: 0.722, feet: 0.965, stickLen: 0.56, smokeTop: -0.25, edge: [[11,0,0],[14,0,0],[16,0,0],[17,1,1],[17,0,0],[14,0,0],[13,0,0],[15,0,0],[21,1,0]] },
+    { id: 2, name: '검은 철 향로', src: 'assets/scenes/scene-2.png', ash: [0.508, 0.619], rimRx: 0.37,  rimY: 0.6,   feet: 0.95,  stickLen: 0.5,  smokeTop: -0.25, edge: [[9,0,1],[12,0,0],[16,0,0],[13,0,0],[11,0,0],[11,0,0],[12,0,0],[25,3,0],[22,2,0]] },
+    { id: 3, name: '청동 향로',   src: 'assets/scenes/scene-3.png', ash: [0.497, 0.464], rimRx: 0.29,  rimY: 0.462, feet: 0.93,  stickLen: 0.44, smokeTop: -0.25, edge: [[16,6,2],[16,6,3],[18,7,3],[20,7,3],[17,7,3],[17,7,3],[21,9,4],[32,14,7],[30,13,7]] },
+    { id: 4, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', ash: [0.498, 0.704], rimRx: 0.355, rimY: 0.66,  feet: 0.92,  stickLen: 0.54, smokeTop: -0.25, edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] }
+  ];
+  var IMG_W = 880, IMG_H = 1168;
+  /* preload every photo and keep a copy with feathered edges, so it melts into the fill colour */
+  SCENES.forEach(function (sc) {
+    var im = new Image();
+    im.onload = function () {
+      try {
+        var c = document.createElement('canvas'); c.width = IMG_W; c.height = IMG_H;
+        var x = c.getContext('2d');
+        x.drawImage(im, 0, 0, IMG_W, IMG_H);
+        x.globalCompositeOperation = 'destination-out';
+        function fade(x0, y0, x1, y1, rx, ry, rw, rh) {
+          var gr = x.createLinearGradient(x0, y0, x1, y1);
+          gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+          x.fillStyle = gr; x.fillRect(rx, ry, rw, rh);
+        }
+        var fy = IMG_H * 0.12, fx = IMG_W * 0.16;
+        fade(0, 0, 0, fy, 0, 0, IMG_W, fy);
+        fade(0, IMG_H, 0, IMG_H - fy * 0.6, 0, IMG_H - fy * 0.6, IMG_W, fy * 0.6);
+        fade(0, 0, fx, 0, 0, 0, fx, IMG_H);
+        fade(IMG_W, 0, IMG_W - fx, 0, IMG_W - fx, 0, fx, IMG_H);
+        sc.img = c;
+      } catch (e) { sc.img = im; }
+    };
+    im.onerror = function () { sc.img = null; };
+    im.src = sc.src;
+  });
+  var sceneIdx = 0, scenePrev = 0, sceneT = -1e9;
+  try {
+    var ss = parseInt(localStorage.getItem('candle.scene'), 10);
+    for (var q = 0; q < SCENES.length; q++) if (SCENES[q].id === ss) { sceneIdx = scenePrev = q; }
+  } catch (e) {}
+  var sceneBtns = Array.prototype.slice.call(document.querySelectorAll('.scenes button'));
+  function renderScenes() {
+    sceneBtns.forEach(function (b) { b.setAttribute('aria-checked', String(Number(b.getAttribute('data-scene')) === SCENES[sceneIdx].id)); });
+  }
+  sceneBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (state !== 'idle') return;                       // no switching while the incense burns
+      var id = Number(b.getAttribute('data-scene'));
+      for (var i = 0; i < SCENES.length; i++) if (SCENES[i].id === id && i !== sceneIdx) {
+        scenePrev = sceneIdx; sceneIdx = i; sceneT = performance.now();
+        try { localStorage.setItem('candle.scene', String(id)); } catch (e) {}
+      }
+      renderScenes();
+    });
+  });
+  renderScenes();
+
+  /* where a scene sits on screen: contained, feet anchored above the controls */
+  function sceneBox(sc) {
+    var baseY = Math.min(H * 0.8, H - 245);   // leaves room for the start-screen controls
+    var tipRoom = Math.min(150, H * 0.18);                 // keep the fresh incense tip below the title
+    var sk = Math.min(W / IMG_W, baseY / (sc.feet * IMG_H),
+                      (baseY - tipRoom) / ((sc.feet - sc.ash[1] + sc.stickLen) * IMG_H));
+    var iw = IMG_W * sk, ih = IMG_H * sk;
+    return { x: (W - iw) / 2, y: baseY - sc.feet * ih, w: iw, h: ih };
+  }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+  function mixRGB(a, b, k) { return [Math.round(lerp(a[0], b[0], k)), Math.round(lerp(a[1], b[1], k)), Math.round(lerp(a[2], b[2], k))]; }
+  function drawScene(sc, box, alpha) {
+    if (!sc.img || alpha <= 0) return;
+    g.globalAlpha = alpha * sceneAlpha;
+    g.drawImage(sc.img, box.x, box.y, box.w, box.h);
+  }
+
   /* ---------- drawing: incense stick in a brass censer, silky smoke ---------- */
   function sway(t) { return Math.sin(t * 1.3) + 0.5 * Math.sin(t * 2.7 + 1.3) + 0.25 * Math.sin(t * 5.1 + 0.4); }
   function radial(x, y, r, c0) {
@@ -550,8 +643,8 @@
     }
   }
 
-  function drawSmoke(S) {
-    var LIFE = SMOKE_LIFE, topY = 50, fadeH = 120 * S;   // fade out softly below the title
+  function drawSmoke(S, topY) {
+    var LIFE = SMOKE_LIFE, fadeH = 120 * S;   // fade out softly below the scene's smoke ceiling
     g.save();
     g.globalCompositeOperation = 'lighter';
     g.lineCap = 'butt'; g.lineJoin = 'round';
@@ -602,82 +695,6 @@
     g.restore();
   }
 
-  function brass(x0, x1) {
-    var gr = g.createLinearGradient(x0, 0, x1, 0);
-    gr.addColorStop(0, '#221a0c'); gr.addColorStop(0.16, '#5e4e28');
-    gr.addColorStop(0.36, '#b49b5f'); gr.addColorStop(0.5, '#8d7843');
-    gr.addColorStop(0.78, '#4b3d1d'); gr.addColorStop(1, '#1d160a');
-    return gr;
-  }
-
-  function drawCenser(cx, baseY, bw, lit, emberY) {
-    var bh = bw * 0.44, feetH = bw * 0.1;
-    var botY = baseY - feetH, rimY = botY - bh, rw = bw * 0.42, rry = rw * 0.17;
-
-    /* table + shadow */
-    var tg = g.createLinearGradient(0, baseY - bw * 0.1, 0, H);
-    tg.addColorStop(0, 'rgba(26,24,22,0)'); tg.addColorStop(0.15, 'rgba(26,24,22,1)'); tg.addColorStop(1, 'rgba(14,13,12,1)');
-    g.fillStyle = tg; g.fillRect(0, baseY - bw * 0.1, W, H - baseY + bw * 0.1);
-    g.fillStyle = radial(cx, baseY, bw * 0.62, 'rgba(0,0,0,0.7)');
-    g.save(); g.translate(cx, baseY); g.scale(1, 0.18); g.translate(-cx, -baseY);
-    g.fillRect(cx - bw, baseY - bw, bw * 2, bw * 2); g.restore();
-
-    /* three feet */
-    var feet = [-0.3, 0.02, 0.3];
-    for (var i = 0; i < feet.length; i++) {
-      var fx = cx + feet[i] * bw, fw = bw * 0.075;
-      g.fillStyle = brass(fx - fw, fx + fw);
-      g.beginPath();
-      g.moveTo(fx - fw, botY - bh * 0.15);
-      g.quadraticCurveTo(fx - fw * 0.55, baseY - feetH * 0.3, fx - fw * 0.15, baseY);
-      g.lineTo(fx + fw * 0.35, baseY);
-      g.quadraticCurveTo(fx + fw * 0.6, baseY - feetH * 0.4, fx + fw, botY - bh * 0.15);
-      g.closePath(); g.fill();
-    }
-
-    /* bowl body */
-    g.fillStyle = brass(cx - bw / 2, cx + bw / 2);
-    g.beginPath();
-    g.moveTo(cx - rw, rimY);
-    g.bezierCurveTo(cx - rw * 0.9, rimY + bh * 0.16, cx - bw * 0.52, rimY + bh * 0.3, cx - bw * 0.5, rimY + bh * 0.58);
-    g.bezierCurveTo(cx - bw * 0.48, rimY + bh * 0.88, cx - bw * 0.3, botY, cx, botY);
-    g.bezierCurveTo(cx + bw * 0.3, botY, cx + bw * 0.48, rimY + bh * 0.88, cx + bw * 0.5, rimY + bh * 0.58);
-    g.bezierCurveTo(cx + bw * 0.52, rimY + bh * 0.3, cx + rw * 0.9, rimY + bh * 0.16, cx + rw, rimY);
-    g.closePath(); g.fill();
-    var near = lit > 0.01 ? lit * (0.35 + 0.65 * Math.max(0, 1 - (rimY - emberY) / (H * 0.45))) : 0;
-    if (near > 0.01) {
-      g.save(); g.globalCompositeOperation = 'lighter';
-      g.fillStyle = radial(cx, rimY - bh * 0.1, bw * 0.75, 'rgba(255,150,70,' + (0.22 * near).toFixed(3) + ')');
-      g.fill(); g.restore();
-    }
-    var vg = g.createLinearGradient(0, rimY, 0, botY);
-    vg.addColorStop(0, 'rgba(0,0,0,0.25)'); vg.addColorStop(0.45, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
-    g.fillStyle = vg; g.fill();
-    /* worn highlight */
-    g.fillStyle = radial(cx - bw * 0.2, rimY + bh * 0.52, bw * 0.22, 'rgba(230,205,140,0.18)');
-    g.fill();
-    /* shoulder line */
-    g.strokeStyle = 'rgba(20,14,6,0.55)'; g.lineWidth = Math.max(1, bw * 0.008);
-    g.beginPath(); g.ellipse(cx, rimY + bh * 0.2, rw * 1.04, rry * 1.05, 0, 0.08 * Math.PI, 0.92 * Math.PI); g.stroke();
-
-    /* rim + interior with ash */
-    g.fillStyle = brass(cx - rw, cx + rw);
-    g.beginPath(); g.ellipse(cx, rimY, rw, rry, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#120e08';
-    g.beginPath(); g.ellipse(cx, rimY + rry * 0.08, rw * 0.9, rry * 0.78, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = radial(cx, rimY + rry * 0.25, rw * 0.7, 'rgba(120,112,100,0.55)');
-    g.beginPath(); g.ellipse(cx, rimY + rry * 0.2, rw * 0.84, rry * 0.62, 0, 0, Math.PI * 2); g.fill();
-    if (near > 0.01) {
-      g.save(); g.globalCompositeOperation = 'lighter';
-      g.fillStyle = radial(cx, rimY + rry * 0.2, rw * 0.8, 'rgba(255,140,60,' + (0.3 * near).toFixed(3) + ')');
-      g.beginPath(); g.ellipse(cx, rimY + rry * 0.2, rw * 0.84, rry * 0.62, 0, 0, Math.PI * 2); g.fill();
-      g.restore();
-      g.strokeStyle = 'rgba(255,180,100,' + (0.5 * near).toFixed(3) + ')'; g.lineWidth = Math.max(1, bw * 0.012);
-      g.beginPath(); g.ellipse(cx, rimY, rw * 0.97, rry * 0.92, 0, 1.08 * Math.PI, 1.92 * Math.PI); g.stroke();
-    }
-    return rimY + rry * 0.22;
-  }
-
   function frame(now) {
     requestAnimationFrame(frame);
     var dt = Math.min(0.05, (now - (lastFrame || now)) / 1000);
@@ -719,10 +736,18 @@
 
     /* geometry */
     var S = Math.max(0.6, Math.min(1.4, H / 800));
-    var cx = W / 2, baseY = Math.min(H * 0.8, H - 200);
-    var bw = Math.min(W * 0.5, 210 * S);
-    var stW = Math.max(3, 4.6 * S);
-    var fullLen = Math.min(H * 0.4, 340);
+    /* scene crossfade (0.3 s); positions blend with it */
+    var scA = SCENES[scenePrev], scB = SCENES[sceneIdx];
+    var xf = Math.min(1, Math.max(0, (now - sceneT) / 300)); xf = xf * xf * (3 - 2 * xf);
+    var boxA = sceneBox(scA), boxB = sceneBox(scB);
+    var bx_ = function (sc, bx, fx) { return bx.x + fx * bx.w; }, by_ = function (sc, bx, fy) { return bx.y + fy * bx.h; };   // image fraction -> screen
+    var cx = lerp(bx_(scA, boxA, scA.ash[0]), bx_(scB, boxB, scB.ash[0]), xf);
+    var stickBase = lerp(by_(scA, boxA, scA.ash[1]), by_(scB, boxB, scB.ash[1]), xf);
+    var imgH = lerp(boxA.h, boxB.h, xf);
+    var rimRx = lerp(scA.rimRx * boxA.w, scB.rimRx * boxB.w, xf), rimY = lerp(by_(scA, boxA, scA.rimY), by_(scB, boxB, scB.rimY), xf);
+    var smokeTop = Math.max(50, lerp(by_(scA, boxA, scA.smokeTop), by_(scB, boxB, scB.smokeTop), xf));
+    var stW = Math.max(3, imgH * 0.0089);
+    var fullLen = lerp(scA.stickLen * boxA.h, scB.stickLen * boxB.h, xf);
     var burnt = state !== 'idle';
     var lit = Math.min(1, scale);
     /* flicker: independent smoothed-noise channels at different rates + a rare gentle swell */
@@ -746,11 +771,15 @@
 
     /* background */
     g.globalAlpha = 1;
-    g.fillStyle = '#080706';
-    g.fillRect(0, 0, W, H);
+    var bgG = g.createLinearGradient(0, boxB.y, 0, boxB.y + boxB.h), nE = scB.edge.length;
+    for (var ei = 0; ei < nE; ei++) bgG.addColorStop(ei / (nE - 1), 'rgb(' + mixRGB(scA.edge[ei], scB.edge[ei], xf) + ')');
+    g.fillStyle = '#080706'; g.fillRect(0, 0, W, H);
+    g.globalAlpha = sceneAlpha;
+    g.fillStyle = bgG; g.fillRect(0, 0, W, H);
+    if (xf < 1) drawScene(scA, boxA, 1);
+    drawScene(scB, boxB, xf);
     g.globalAlpha = sceneAlpha;
 
-    var stickBase = baseY - bw * 0.1 - bw * 0.44 + bw * 0.42 * 0.17 * 0.22;
     var ashH = burnt ? stW * 2.3 : 0;
     /* ember height above the censer moves linearly from the top to REMAINING_RATIO of the stick */
     var emberStart = fullLen - ashH, emberEnd = fullLen * REMAINING_RATIO;
@@ -776,7 +805,10 @@
       g.fillStyle = vg; g.fillRect(0, 0, W, H);
     }
 
-    drawCenser(cx, baseY, bw, lit, tipY + ashH);
+    /* the incense sits in a small hollow in the ash */
+    g.save(); g.translate(cx, stickBase); g.scale(1, 0.35);
+    g.fillStyle = radial(0, 0, stW * 2.2, 'rgba(0,0,0,0.6)'); g.fillRect(-stW * 2.4, -stW * 2.4, stW * 4.8, stW * 4.8);
+    g.restore();
 
     /* stick */
     var x0 = cx - stW / 2, bodyTop = tipY + ashH;
@@ -787,6 +819,9 @@
     cyl.addColorStop(0.7, 'rgba(0,0,0,0.12)'); cyl.addColorStop(1, 'rgba(0,0,0,0.55)');
     g.fillStyle = cyl;
     g.fillRect(x0, bodyTop, stW, stickBase - bodyTop);
+    var sink = g.createLinearGradient(0, stickBase - stW * 1.6, 0, stickBase);
+    sink.addColorStop(0, 'rgba(20,12,8,0)'); sink.addColorStop(1, 'rgba(20,12,8,0.75)');
+    g.fillStyle = sink; g.fillRect(x0, stickBase - stW * 1.6, stW, stW * 1.6);
     if (lit > 0.01) {
       var warm = g.createLinearGradient(0, bodyTop, 0, bodyTop + stW * 26);
       warm.addColorStop(0, 'rgba(255,140,60,' + (0.42 * lit).toFixed(3) + ')');
@@ -831,6 +866,13 @@
         /* flame-shaped halo: narrow at the tip, taller and wider upward, leaning with the noise */
         glowE(ex, ey, fLean, stW * 5.5 * fSz, stW * 4 * fSz, stW * 10 * fSz, [[0, 'rgba(255,150,60,' + (0.28 * ga).toFixed(3) + ')'], [0.45, 'rgba(255,120,45,' + (0.11 * ga).toFixed(3) + ')'], [1, 'rgba(255,100,35,0)']]);
         glowE(ex, ey, fLean * 0.7, stW * 1.9 * fSz, stW * 1.5 * fSz, stW * 3.6 * fSz, [[0, 'rgba(255,175,85,' + (0.5 * ga).toFixed(3) + ')'], [0.55, 'rgba(255,120,45,' + (0.18 * ga).toFixed(3) + ')'], [1, 'rgba(255,90,30,0)']]);
+        /* ash and rim catch a little warm light, more when the ember is close */
+        var near = Math.max(0, 1 - (rimY - ey) / (H * 0.45));
+        var rl = Math.min(1, ga) * (0.35 + 0.65 * near);
+        g.save(); g.translate(cx, rimY); g.scale(1, 0.28);
+        g.fillStyle = radial(0, 0, rimRx * 1.05, 'rgba(255,140,60,' + (0.16 * rl).toFixed(3) + ')');
+        g.fillRect(-rimRx * 1.1, -rimRx * 1.1, rimRx * 2.2, rimRx * 2.2);
+        g.restore();
         /* tiny hot point right on the burning tip */
         glowE(cx + react.kick * 0.5 * R, ey + stW * 0.1, fLean * 0.3, stW * 0.15, stW * 0.75 * (1 + 0.2 * rf), stW * 0.6 * (1 + 0.2 * rf), [[0, 'rgba(255,238,200,' + (0.8 * g1).toFixed(3) + ')'], [0.5, 'rgba(255,170,80,' + (0.4 * g1).toFixed(3) + ')'], [1, 'rgba(255,110,40,0)']]);
         g.restore();
@@ -842,7 +884,7 @@
 
     /* smoke */
     stepSmoke(dt, t, emit, cx, tipY + stW * 0.2, cx, S);
-    drawSmoke(S);
+    drawSmoke(S, smokeTop);
     stepSparks(dt, cx, tipY + ashH - stW * 0.3, S, burnt && lit > 0.05);
     g.globalAlpha = 1;
   }
