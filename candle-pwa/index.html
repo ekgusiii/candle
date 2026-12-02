@@ -515,8 +515,8 @@
   /* layout, as fractions of the app screen (measured from the small-censer look):
      BODY_W  = shared on-screen censer-body width (all scenes), at least BODY_MIN px on narrow phones
      ANCHOR_Y = where the incense meets the ash; STICK_TOP = top of a fresh stick.
-     STAGE = band between the title and the time picker; if the tallest censer (feet and floor
-     shadow included) would reach within STAGE_PAD of the picker, the anchor moves up — never the size.
+     STAGE = band between the title and the time picker; the anchor never moves. A censer whose feet and
+     floor shadow would reach within STAGE_PAD of the picker is shrunk instead (sc.fit < 1), ash point kept.
      Recomputed on every resize. */
   var IMG_W = 880, IMG_H = 1168;
   var BODY_W = 0.17, BODY_MIN = 180, ANCHOR_Y = 0.52, STICK_TOP = 0.18, STAGE_PAD = 0.05;
@@ -531,7 +531,14 @@
   function layout() {
     var top = stageTop, bot = stageBot, hs = Math.max(80, bot - top), m = hs * STAGE_PAD;
     var wref = Math.min(Math.max(W * BODY_W, BODY_MIN), W * 0.9);
-    LAY = { top: top, bot: bot, pad: m, wref: wref, ay: Math.min(H * ANCHOR_Y, bot - m - EXT_DN * wref) };
+    var ay = H * ANCHOR_Y;                       // the anchor never moves
+    /* a censer that would reach into the controls is shrunk (its ash point stays on the anchor) */
+    SCENES.forEach(function (sc) {
+      var dn = (sc.ext[1] - sc.anchor[1] * IMG_H) / sc.body[0];   // body widths from ash point to the lowest edge
+      var f = dn > 0 ? Math.min(1, (bot - hs * 0.015 - ay) / (dn * wref)) : 1;
+      sc.fit = f > 0.92 ? 1 : Math.max(0.3, f);   // only the base fades into the floor: a few px of it behind the controls is fine
+    });
+    LAY = { top: top, bot: bot, pad: m, wref: wref, ay: ay };
     if (DEBUG) window.candleLayout = LAY;
   }
   function anchorX() { return W / 2; }
@@ -582,10 +589,11 @@
 
   /* where a scene sits on screen: body width = BODY_REF, ash point exactly on the anchor */
   function sceneBox(sc) {
-    var sk = bodyRef() / sc.body[0];
+    var sk = bodyRef() * (sc.fit || 1) / sc.body[0];
     var iw = IMG_W * sk, ih = IMG_H * sk;
     return { x: anchorX() - sc.anchor[0] * iw, y: anchorY() - sc.anchor[1] * ih, w: iw, h: ih };
   }
+  function sc_bottom(sc, box) { return sc.ext[1] / IMG_H * box.h; }   // lowest edge of the censer, relative to the box top
   function lerp(a, b, k) { return a + (b - a) * k; }
   function mixRGB(a, b, k) { return [Math.round(lerp(a[0], b[0], k)), Math.round(lerp(a[1], b[1], k)), Math.round(lerp(a[2], b[2], k))]; }
   function drawScene(sc, box, alpha) {
@@ -943,7 +951,9 @@
     stepSparks(dt, cx, tipY + ashH - stW * 0.3, S, burnt && lit > 0.05);
     g.globalAlpha = 1;
     if (DEBUG) {   /* ?debug=1: anchor crosshair + W_ref guide at the current scene's widest row + stage band */
-      var bw = bodyRef(), by = boxB.y + scB.body[1] * boxB.h;
+      var bw = bodyRef() * (scB.fit || 1), by = boxB.y + scB.body[1] * boxB.h;
+      g.fillStyle = 'rgba(0,255,140,0.9)'; g.font = '12px monospace';
+      g.fillText('scene ' + scB.id + ' fit ' + (scB.fit || 1).toFixed(2) + ' bottom ' + Math.round(boxB.y + sc_bottom(scB, boxB)) + ' / stage ' + Math.round(LAY.bot - LAY.pad), 12, LAY.top + 16);
       g.save(); g.lineWidth = 1; g.strokeStyle = 'rgba(255,80,200,0.8)';
       g.strokeRect(0.5, LAY.top + 0.5, W - 1, LAY.bot - LAY.top - 1);
       g.strokeRect(20.5, LAY.top + LAY.pad, W - 41, LAY.bot - LAY.top - 2 * LAY.pad);
