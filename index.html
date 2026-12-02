@@ -179,7 +179,7 @@
   /* ---------- state ---------- */
   var state = 'idle';          // idle | igniting | burning | dying | out
   var tState = 0, sessionStart = 0, durMs = 60000;
-  var flickN = 0;
+  var nB = 0, nS = 0, nX = 0, swell = 0, swellV = 0;   // ember flicker noise channels
   var progress = 0, tOut = 0, sceneAlpha = 1, sceneFadeFrom = 0;
   var gust = 0, nextGust = 6000, lastSec = -1;
   var lastFrame = 0, wake = null;
@@ -379,6 +379,14 @@
     for (var i = 0; i < stops.length; i++) gr.addColorStop(stops[i][0], stops[i][1]);
     g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
   }
+  function glowE(x, y, lean, up, rx, ry, stops) {
+    g.save();
+    g.translate(x, y); g.rotate(lean); g.translate(0, -up); g.scale(1, ry / rx);
+    var gr = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+    for (var i = 0; i < stops.length; i++) gr.addColorStop(stops[i][0], stops[i][1]);
+    g.fillStyle = gr; g.fillRect(-rx, -rx, rx * 2, rx * 2);
+    g.restore();
+  }
   function smooth(a, b, v) { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }
 
   /* powdery incense texture */
@@ -453,7 +461,7 @@
       for (var si = 0; si < strands.length; si++) {
         var st = strands[si], P = st.pts;
         for (var i = P.length - 1; i > 0; i -= 3) {
-          var p = P[i], f = p.age / LIFE, fin = Math.min(1, p.age / 0.12);
+          var p = P[i], f = p.age / LIFE, fin = Math.min(1, p.age / 0.03);
           var a, w;
           if (pass === 0) { a = 0.03 * st.w * (1 - f) * fin; w = (6 + f * 40) * S; g.strokeStyle = 'rgba(150,168,205,' + a.toFixed(3) + ')'; }
           else if (pass === 1) { a = 0.06 * st.w * Math.pow(1 - f, 1.2) * fin; w = (2.5 + f * 16) * S; g.strokeStyle = 'rgba(190,202,228,' + a.toFixed(3) + ')'; }
@@ -597,8 +605,16 @@
     var fullLen = Math.min(H * 0.4, 340);
     var burnt = state !== 'idle';
     var lit = Math.min(1, scale);
-    flickN += ((Math.random() - 0.5) * 2 - flickN) * Math.min(1, dt * 5);
-    var flick = 1 + (0.045 * Math.sin(t * 2.3) + 0.03 * Math.sin(t * 3.7 + 1.1) + 0.02 * Math.sin(t * 7.9 + 0.4) + 0.035 * flickN) * AMP;
+    /* flicker: independent smoothed-noise channels at different rates + a rare gentle swell */
+    nB += ((Math.random() * 2 - 1) - nB) * Math.min(1, dt * 3.1);
+    nS += ((Math.random() * 2 - 1) - nS) * Math.min(1, dt * 1.7);
+    nX += ((Math.random() * 2 - 1) - nX) * Math.min(1, dt * 0.9);
+    if (swellV <= 0 && Math.random() < dt * 0.07) swellV = 0.5 + Math.random() * 0.5;
+    if (swellV > 0) { swell += (swellV - swell) * Math.min(1, dt * 1.4); if (swell > swellV * 0.95) swellV = 0; }
+    else swell *= Math.pow(0.5, dt / 1.3);
+    var flick = 1 + (0.05 * nB + 0.02 * Math.sin(t * 1.73 + 0.6) + 0.1 * swell) * AMP;          // brightness
+    var fSize = 1 + (0.07 * nS + 0.025 * Math.sin(t * 2.41 + 2.0)) * AMP;                         // size
+    var fLean = (0.18 * nX + 0.07 * Math.sin(t * 0.83 + 1.2)) * AMP;                               // sideways lean (radians)
     var emb = Math.min(1.5, scale) * flick;
 
     /* background */
@@ -640,8 +656,8 @@
     g.fillRect(x0, bodyTop, stW, stickBase - bodyTop);
     if (lit > 0.01) {
       var warm = g.createLinearGradient(0, bodyTop, 0, bodyTop + stW * 26);
-      warm.addColorStop(0, 'rgba(255,140,60,' + (0.7 * lit).toFixed(3) + ')');
-      warm.addColorStop(0.25, 'rgba(255,120,50,' + (0.3 * lit).toFixed(3) + ')');
+      warm.addColorStop(0, 'rgba(255,140,60,' + (0.42 * lit).toFixed(3) + ')');
+      warm.addColorStop(0.25, 'rgba(255,120,50,' + (0.16 * lit).toFixed(3) + ')');
       warm.addColorStop(1, 'rgba(255,120,50,0)');
       g.fillStyle = warm; g.fillRect(x0, bodyTop, stW, Math.min(stW * 26, stickBase - bodyTop));
     }
@@ -668,13 +684,21 @@
         heat.addColorStop(0.6, 'rgba(255,90,30,' + (0.35 * Math.min(1, glowA)).toFixed(3) + ')');
         heat.addColorStop(1, 'rgba(255,90,30,0)');
         g.fillStyle = heat; g.fill();
-        var ga = Math.min(1.3, glowA), ey = bodyTop - stW * 0.35;
+        var ga = Math.min(1.3, glowA), g1 = Math.min(1, ga), ey = bodyTop - stW * 0.2;
+        /* stick just below the burning point glows red-orange, fading to its own colour */
+        var hot = g.createLinearGradient(0, bodyTop, 0, bodyTop + stW * 2.4);
+        hot.addColorStop(0, 'rgba(255,85,25,' + (0.9 * g1).toFixed(3) + ')');
+        hot.addColorStop(0.45, 'rgba(240,100,40,' + (0.4 * g1).toFixed(3) + ')');
+        hot.addColorStop(1, 'rgba(230,110,50,0)');
+        g.fillStyle = hot; g.fillRect(x0, bodyTop, stW, stW * 2.4);
         g.save(); g.globalCompositeOperation = 'lighter';
-        glow(cx, ey - stW, stW * 30, [[0, 'rgba(255,140,60,' + (0.2 * ga).toFixed(3) + ')'], [0.35, 'rgba(255,110,40,' + (0.08 * ga).toFixed(3) + ')'], [1, 'rgba(255,90,30,0)']]);
-        glow(cx, ey - stW * 0.5, stW * 10, [[0, 'rgba(255,150,60,' + (0.55 * ga).toFixed(3) + ')'], [0.4, 'rgba(255,110,35,' + (0.22 * ga).toFixed(3) + ')'], [1, 'rgba(255,80,20,0)']]);
-        glow(cx, ey, stW * 3.4, [[0, 'rgba(255,120,40,' + (0.95 * Math.min(1, ga)).toFixed(3) + ')'], [0.55, 'rgba(240,80,20,' + (0.6 * Math.min(1, ga)).toFixed(3) + ')'], [1, 'rgba(220,60,15,0)']]);
-        glow(cx, ey, stW * 1.9, [[0, 'rgba(255,210,110,' + (0.95 * Math.min(1, ga)).toFixed(3) + ')'], [1, 'rgba(255,170,70,0)']]);
-        glow(cx, ey, stW * 0.95, [[0, 'rgba(255,250,228,' + (0.9 * Math.min(1, ga)).toFixed(3) + ')'], [1, 'rgba(255,236,190,0)']]);
+        /* wide, faint warmth: no visible edge */
+        glow(cx + fLean * stW * 2, ey - stW * 7, stW * 46 * fSize, [[0, 'rgba(255,130,50,' + (0.12 * ga).toFixed(3) + ')'], [0.3, 'rgba(255,115,45,' + (0.055 * ga).toFixed(3) + ')'], [0.65, 'rgba(255,100,40,' + (0.012 * ga).toFixed(3) + ')'], [1, 'rgba(255,90,30,0)']]);
+        /* flame-shaped halo: narrow at the tip, taller and wider upward, leaning with the noise */
+        glowE(cx, ey, fLean, stW * 5.5 * fSize, stW * 4 * fSize, stW * 10 * fSize, [[0, 'rgba(255,150,60,' + (0.28 * ga).toFixed(3) + ')'], [0.45, 'rgba(255,120,45,' + (0.11 * ga).toFixed(3) + ')'], [1, 'rgba(255,100,35,0)']]);
+        glowE(cx, ey, fLean * 0.7, stW * 1.9 * fSize, stW * 1.5 * fSize, stW * 3.6 * fSize, [[0, 'rgba(255,175,85,' + (0.5 * ga).toFixed(3) + ')'], [0.55, 'rgba(255,120,45,' + (0.18 * ga).toFixed(3) + ')'], [1, 'rgba(255,90,30,0)']]);
+        /* tiny hot point right on the burning tip */
+        glowE(cx, ey + stW * 0.1, fLean * 0.3, stW * 0.15, stW * 0.75, stW * 0.6, [[0, 'rgba(255,238,200,' + (0.8 * g1).toFixed(3) + ')'], [0.5, 'rgba(255,170,80,' + (0.4 * g1).toFixed(3) + ')'], [1, 'rgba(255,110,40,0)']]);
         g.restore();
       }
     } else {
@@ -683,7 +707,7 @@
     }
 
     /* smoke */
-    stepSmoke(dt, t, emit, cx, tipY - stW * 0.1, cx, S);
+    stepSmoke(dt, t, emit, cx, tipY + stW * 0.2, cx, S);
     drawSmoke(S);
     g.globalAlpha = 1;
   }
