@@ -694,9 +694,9 @@
        edge:     photo side-edge colours top to bottom, used to fill the screen around it seamlessly
      The first entry is the default; the choice is not remembered between visits. */
   var SCENES = [
-    { id: 4, zoom: 1.25, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', anchor: [0.498, 0.704], body: [620, 0.651], ext: [670, 1095], rimRx: 0.355, rimY: 0.66,  edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
+    { id: 4, lift: 0.68, zoom: 1.25, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', anchor: [0.498, 0.704], body: [620, 0.651], ext: [670, 1095], rimRx: 0.355, rimY: 0.66,  edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
     { id: 1, zoom: 1.18, name: '황동 향로',   src: 'assets/scenes/scene-1.png', anchor: [0.506, 0.735], body: [436, 0.805], ext: [820, 1150], rimRx: 0.233, rimY: 0.722, edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
-    { id: 2, zoom: 1.22, name: '검은 철 향로', src: 'assets/scenes/scene-2.png', anchor: [0.508, 0.619], body: [660, 0.693], ext: [616, 1135], rimRx: 0.37,  rimY: 0.6,   edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
+    { id: 2, lift: 0.68, zoom: 1.22, name: '검은 철 향로', src: 'assets/scenes/scene-2.png', anchor: [0.508, 0.619], body: [660, 0.693], ext: [616, 1135], rimRx: 0.37,  rimY: 0.6,   edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
     { id: 3, name: '청동 향로',   src: 'assets/scenes/scene-3.png', anchor: [0.497, 0.464], body: [612, 0.634], ext: [484, 1100], rimRx: 0.29,  rimY: 0.462, edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] }
   ];
   /* fixed screen anchor for the incense (horizontal centre, ~62% down) */
@@ -741,6 +741,16 @@
   function anchorY() { return LAY.ay; }
   function bodyRef() { return LAY.wref; }
   layout();
+  /* tone curve for dark photos: gamma lift that fades in above the room's black (~10) and out toward the highlights */
+  function liftLUT(gam) {
+    function ss(a, b, v) { var t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }
+    var L = new Uint8ClampedArray(256);
+    for (var i = 0; i < 256; i++) {
+      var v = i / 255, w = ss(10 / 255, 56 / 255, v) * (1 - ss(150 / 255, 230 / 255, v));
+      L[i] = Math.round((v + (Math.pow(v, gam) - v) * w) * 255);
+    }
+    return L;
+  }
   /* preload every photo and keep a copy with feathered edges, so it melts into the fill colour */
   SCENES.forEach(function (sc) {
     var im = new Image();
@@ -749,6 +759,13 @@
         var c = document.createElement('canvas'); c.width = IMG_W; c.height = IMG_H;
         var x = c.getContext('2d');
         x.drawImage(im, 0, 0, IMG_W, IMG_H);
+        if (sc.lift) {          /* too dark to read: lift the censer's shadows and midtones, leave the black room and the highlights alone */
+          try {
+            var id = x.getImageData(0, 0, IMG_W, IMG_H), d = id.data, lut = liftLUT(sc.lift);
+            for (var pi = 0; pi < d.length; pi += 4) { d[pi] = lut[d[pi]]; d[pi + 1] = lut[d[pi + 1]]; d[pi + 2] = lut[d[pi + 2]]; }
+            x.putImageData(id, 0, 0);
+          } catch (e2) { /* pixels not readable: keep the photo as it is */ }
+        }
         x.globalCompositeOperation = 'destination-out';
         function fade(x0, y0, x1, y1, rx, ry, rw, rh) {
           var gr = x.createLinearGradient(x0, y0, x1, y1);
