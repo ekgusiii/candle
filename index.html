@@ -752,6 +752,13 @@
       sc.fit = f > 0.92 ? 1 : Math.max(0.3, f);   // only the base fades into the floor: a few px of it behind the controls is fine
       sc.wref = wz; sc.ay = say;
     });
+    /* every censer's bottom sits on the same baseline as the first scene's (the bowl) */
+    var ref = SCENES[0], refBottom = ref.ay + (ref.ext[1] - ref.anchor[1] * IMG_H) / ref.body[0] * ref.wref * ref.fit;
+    SCENES.forEach(function (sc) {
+      if (sc === ref) return;
+      var dn2 = (sc.ext[1] - sc.anchor[1] * IMG_H) / sc.body[0];
+      sc.fit = 1; sc.ay = refBottom - dn2 * sc.wref;
+    });
     LAY = { top: top, bot: bot, pad: m, wref: wref, ay: ay };
     if (DEBUG) window.candleLayout = LAY;
   }
