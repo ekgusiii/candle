@@ -712,7 +712,7 @@
        edge:     photo side-edge colours top to bottom, used to fill the screen around it seamlessly
      The first entry is the default; the choice is not remembered between visits. */
   var SCENES = [
-    { id: 4, zoom: 1.25, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', anchor: [0.498, 0.704], body: [620, 0.651], ext: [670, 1095], rimRx: 0.355, rimY: 0.66,  edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
+    { id: 4, zoom: 1.25, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', srcLit: 'assets/scenes/scene-4-lit.png', anchor: [0.498, 0.704], body: [620, 0.651], ext: [670, 1095], rimRx: 0.355, rimY: 0.66,  edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
     { id: 1, zoom: 1.18, name: '황동 향로',   src: 'assets/scenes/scene-1.png', anchor: [0.506, 0.735], body: [436, 0.805], ext: [820, 1150], rimRx: 0.233, rimY: 0.722, edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
     { id: 2, zoom: 1.22, name: '검은 철 향로', src: 'assets/scenes/scene-2.png', anchor: [0.508, 0.619], body: [660, 0.693], ext: [616, 1135], rimRx: 0.37,  rimY: 0.6,   edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
     { id: 3, name: '청동 향로',   src: 'assets/scenes/scene-3.png', anchor: [0.497, 0.464], body: [612, 0.634], ext: [484, 1100], rimRx: 0.29,  rimY: 0.462, edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] }
@@ -791,6 +791,32 @@
     im.onerror = function () { sc.img = null; };
     im.src = sc.src;
   });
+  /* the brighter photo of a scene (srcLit) fades in over the dark one once the flame is lit */
+  SCENES.forEach(function (sc) {
+    if (!sc.srcLit) return;
+    var im = new Image();
+    im.onload = function () {
+      try {
+        var c = document.createElement('canvas'); c.width = IMG_W; c.height = IMG_H;
+        var x = c.getContext('2d');
+        x.drawImage(im, 0, 0, IMG_W, IMG_H);
+        x.globalCompositeOperation = 'destination-out';
+        function fade(x0, y0, x1, y1, rx, ry, rw, rh) {
+          var gr = x.createLinearGradient(x0, y0, x1, y1);
+          gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+          x.fillStyle = gr; x.fillRect(rx, ry, rw, rh);
+        }
+        var fy = IMG_H * 0.12, fx = IMG_W * 0.16;
+        fade(0, 0, 0, fy, 0, 0, IMG_W, fy);
+        fade(0, IMG_H, 0, IMG_H - fy * 0.6, 0, IMG_H - fy * 0.6, IMG_W, fy * 0.6);
+        fade(0, 0, fx, 0, 0, 0, fx, IMG_H);
+        fade(IMG_W, 0, IMG_W - fx, 0, IMG_W - fx, 0, fx, IMG_H);
+        sc.imgLit = c;
+      } catch (e) { sc.imgLit = im; }
+    };
+    im.onerror = function () { sc.imgLit = null; };
+    im.src = sc.srcLit;
+  });
   var sceneIdx = 0, scenePrev = 0, sceneT = -1e9;       // always start on the first scene
   var sceneBtns = Array.prototype.slice.call(document.querySelectorAll('.scenes button'));
   function renderScenes() {
@@ -821,6 +847,7 @@
     if (!sc.img || alpha <= 0) return;
     g.globalAlpha = alpha * sceneAlpha;
     g.drawImage(sc.img, box.x, box.y, box.w, box.h);
+    if (sc.imgLit && litMix > 0.003) { g.globalAlpha = alpha * sceneAlpha * litMix; g.drawImage(sc.imgLit, box.x, box.y, box.w, box.h); }
   }
 
   /* ---------- drawing: incense stick in a brass censer, silky smoke ---------- */
@@ -1001,6 +1028,7 @@
   /* the flame lights first; the room sinks into darkness after it: DARK_DELAY s later,
      over DARK_FADE s, ease-in-out. Plays once each time the flame comes on. */
   var DARK_DELAY = 0.7, DARK_FADE = 3.0, fxStart = 0;
+  var litMix = 0;   // 0 = unlit photo, 1 = bright photo; follows the room-darkness fade
   function fxUpdate(t, ex, ey, ga, near, rimX, rimY, rimRx, flick) {
     if (!FX.on) fxStart = t;
     var br = 1 + (0.07 * Math.sin(t * 2 * Math.PI / 3.2) + 0.035 * Math.sin(t * 2 * Math.PI / 2.3 + 1.1)) * AMP;   // breathing
@@ -1026,12 +1054,13 @@
     var dk = Math.max(0, Math.min(1, (t - fxStart - DARK_DELAY) / DARK_FADE));
     dk = dk * dk * (3 - 2 * dk);
     FX.vig.style.opacity = (a * dk).toFixed(3);
+    litMix = a * dk;
     FX.on = true;
   }
   function fxHide() {
     if (!FX.on) return;
     FX.glow.style.opacity = FX.bloom.style.opacity = FX.rim.style.opacity = FX.vig.style.opacity = '0';
-    FX.on = false;
+    FX.on = false; litMix = 0;
   }
 
   var fxOn = false;
