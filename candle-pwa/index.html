@@ -57,9 +57,9 @@
   /* light layers over the scene, under all text and controls; never catch touches */
   .fx { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0; will-change: transform, opacity; }
   #fxGlow { border-radius: 50%; mix-blend-mode: screen;
-    background: radial-gradient(circle closest-side, rgba(255,196,150,.32) 0%, rgba(255,160,90,.22) 14%, rgba(255,130,60,.09) 34%, rgba(255,110,45,.025) 58%, rgba(255,100,40,0) 80%); }
+    background: radial-gradient(circle closest-side, rgba(255,214,170,.62) 0%, rgba(255,175,100,.44) 14%, rgba(255,140,65,.2) 34%, rgba(255,115,48,.07) 58%, rgba(255,100,40,0) 82%); }
   #fxBloom { border-radius: 50%; mix-blend-mode: screen; filter: blur(6px);
-    background: radial-gradient(circle, rgba(255,236,190,.95) 0%, rgba(255,175,90,.55) 30%, rgba(255,130,50,.18) 55%, rgba(255,110,40,0) 72%); }
+    background: radial-gradient(circle, rgba(255,244,210,1) 0%, rgba(255,190,105,.8) 30%, rgba(255,140,55,.34) 55%, rgba(255,110,40,0) 72%); }
   #fxRim { border-radius: 50%; mix-blend-mode: screen;
     background: radial-gradient(ellipse at 50% 50%, rgba(255,175,95,.34) 0%, rgba(255,135,60,.14) 45%, rgba(255,110,40,0) 72%); }
   /* darkness the candle can't reach: warm near-black multiplied over the photo (texture shows through),
@@ -981,10 +981,10 @@
     var br = 1 + (0.07 * Math.sin(t * 2 * Math.PI / 3.2) + 0.035 * Math.sin(t * 2 * Math.PI / 2.3 + 1.1)) * AMP;   // breathing
     var a = Math.min(1, ga);
     var li = Math.min(1, (t - fxStart) / 0.9); li = li * li * (3 - 2 * li);   // light grows in from small
-    var r = Math.max(110, W * 0.28) * br * (0.45 + 0.55 * li);   // tight glow, ~28% of screen width
+    var r = Math.max(140, W * 0.36) * br * (0.45 + 0.55 * li);   // tight glow, ~28% of screen width
     fxSet(FX.glow, ex, ey, r * 2, r * 2, a * (0.82 + 0.18 * br) * flick * li);
-    var b = Math.max(46, Math.min(W, H) * 0.075) * (0.94 + 0.06 * br) * (0.5 + 0.5 * li);
-    fxSet(FX.bloom, ex, ey - b * 0.08, b, b * 1.15, a * 0.85 * flick * li);
+    var b = Math.max(64, Math.min(W, H) * 0.11) * (0.94 + 0.06 * br) * (0.5 + 0.5 * li);
+    fxSet(FX.bloom, ex, ey - b * 0.08, b, b * 1.15, a * 1.0 * flick * li);
     fxSet(FX.rim, rimX, rimY, rimRx * 2.15, rimRx * 0.75, a * (0.45 + 0.55 * near) * (0.9 + 0.1 * br) * li);
     /* light reaching the bowl: brightest at the rim, settling downward; darkness thinned there */
     var bcy = rimY + rimRx * 0.55;
@@ -1178,10 +1178,10 @@
         g.fillStyle = hot; g.fillRect(x0, bodyTop, stW, stW * 2.4);
         g.save(); g.globalCompositeOperation = 'lighter';
         /* wide, faint warmth: no visible edge */
-        glow(ex + fLean * stW * 2, ey - stW * 7, stW * 46 * fSz, [[0, 'rgba(255,130,50,' + (0.12 * ga).toFixed(3) + ')'], [0.3, 'rgba(255,115,45,' + (0.055 * ga).toFixed(3) + ')'], [0.65, 'rgba(255,100,40,' + (0.012 * ga).toFixed(3) + ')'], [1, 'rgba(255,90,30,0)']]);
+        glow(ex + fLean * stW * 2, ey - stW * 7, stW * 46 * fSz, [[0, 'rgba(255,130,50,' + (0.22 * ga).toFixed(3) + ')'], [0.3, 'rgba(255,115,45,' + (0.1 * ga).toFixed(3) + ')'], [0.65, 'rgba(255,100,40,' + (0.012 * ga).toFixed(3) + ')'], [1, 'rgba(255,90,30,0)']]);
         /* flame-shaped halo: narrow at the tip, taller and wider upward, leaning with the noise */
-        glowE(ex, ey, fLean, stW * 5.5 * fz, stW * 4 * fz, stW * 10 * fz, [[0, 'rgba(255,165,70,' + (0.36 * ga).toFixed(3) + ')'], [0.45, 'rgba(255,125,48,' + (0.14 * ga).toFixed(3) + ')'], [1, 'rgba(255,100,35,0)']]);
-        glowE(ex, ey, fLean * 0.7, stW * 1.9 * fz, stW * 1.5 * fz, stW * 3.6 * fz, [[0, 'rgba(255,225,150,' + (0.7 * ga).toFixed(3) + ')'], [0.5, 'rgba(255,150,60,' + (0.26 * ga).toFixed(3) + ')'], [1, 'rgba(255,90,30,0)']]);
+        glowE(ex, ey, fLean, stW * 5.5 * fz, stW * 4 * fz, stW * 10 * fz, [[0, 'rgba(255,165,70,' + (0.62 * ga).toFixed(3) + ')'], [0.45, 'rgba(255,125,48,' + (0.26 * ga).toFixed(3) + ')'], [1, 'rgba(255,100,35,0)']]);
+        glowE(ex, ey, fLean * 0.7, stW * 1.9 * fz, stW * 1.5 * fz, stW * 3.6 * fz, [[0, 'rgba(255,225,150,' + (1.0 * ga).toFixed(3) + ')'], [0.5, 'rgba(255,150,60,' + (0.45 * ga).toFixed(3) + ')'], [1, 'rgba(255,90,30,0)']]);
         /* ash and rim catch a little warm light, more when the ember is close */
         var near = Math.max(0, 1 - (rimY - ey) / (H * 0.45));
         var rl = Math.min(1, ga) * (0.35 + 0.65 * near);
