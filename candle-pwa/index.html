@@ -1039,21 +1039,10 @@
     var b = Math.max(64, Math.min(W, H) * 0.11) * (0.94 + 0.06 * br) * (0.5 + 0.5 * li);
     fxSet(FX.bloom, ex, ey - b * 0.08, b, b * 1.15, a * 1.0 * flick * li);
     fxSet(FX.rim, rimX, rimY, rimRx * 2.15, rimRx * 0.75, a * (0.45 + 0.55 * near) * (0.9 + 0.1 * br) * li);
-    /* light reaching the bowl: brightest at the rim, settling downward; darkness thinned there */
-    var bcy = rimY + rimRx * 0.55;
-    FX.vig.style.setProperty('--bx', (rimX / W * 100).toFixed(1) + '%');
-    FX.vig.style.setProperty('--by', (bcy / H * 100).toFixed(1) + '%');
-    FX.vig.style.setProperty('--brx', (rimRx * 2.3).toFixed(0) + 'px');
-    FX.vig.style.setProperty('--bry', (rimRx * 1.7).toFixed(0) + 'px');
-    /* darkness centred on the flame, a slightly tall ellipse reaching past the bowl */
-    var vry = Math.max(H * 0.55, (rimY - ey) * 2.2), vrx = Math.max(W * 0.3, vry * 0.72);
-    FX.vig.style.setProperty('--vx', (ex / W * 100).toFixed(1) + '%');
-    FX.vig.style.setProperty('--vy', (ey / H * 100).toFixed(1) + '%');
-    FX.vig.style.setProperty('--vrx', vrx.toFixed(0) + 'px');
-    FX.vig.style.setProperty('--vry', vry.toFixed(0) + 'px');
+    fxVigGeom(ex, ey, rimX, rimY, rimRx);
     var dk = Math.max(0, Math.min(1, (t - fxStart - DARK_DELAY) / DARK_FADE));
     dk = dk * dk * (3 - 2 * dk);
-    FX.vig.style.opacity = (a * dk).toFixed(3);
+    FX.vig.style.opacity = SCENES[sceneIdx].id === 4 ? '1' : (a * dk).toFixed(3);
     litMix = a * dk;
     FX.on = true;
   }
@@ -1061,6 +1050,30 @@
     if (!FX.on) return;
     FX.glow.style.opacity = FX.bloom.style.opacity = FX.rim.style.opacity = FX.vig.style.opacity = '0';
     FX.on = false; litMix = 0;
+  }
+
+  /* first censer only: before the flame the room already sits in the soft dark the lit scene settles into;
+     lighting then turns that dark into pure black. Eased in/out so switching censers doesn't jump. */
+  var idleVig = 0;
+  function fxVigGeom(ex, ey, rimX, rimY, rimRx) {
+    var bcy = rimY + rimRx * 0.55;
+    FX.vig.style.setProperty('--bx', (rimX / W * 100).toFixed(1) + '%');
+    FX.vig.style.setProperty('--by', (bcy / H * 100).toFixed(1) + '%');
+    FX.vig.style.setProperty('--brx', (rimRx * 2.3).toFixed(0) + 'px');
+    FX.vig.style.setProperty('--bry', (rimRx * 1.7).toFixed(0) + 'px');
+    var vry = Math.max(H * 0.55, (rimY - ey) * 2.2), vrx = Math.max(W * 0.3, vry * 0.72);
+    FX.vig.style.setProperty('--vx', (ex / W * 100).toFixed(1) + '%');
+    FX.vig.style.setProperty('--vy', (ey / H * 100).toFixed(1) + '%');
+    FX.vig.style.setProperty('--vrx', vrx.toFixed(0) + 'px');
+    FX.vig.style.setProperty('--vry', vry.toFixed(0) + 'px');
+  }
+  function fxIdleVig(dt, ex, ey, rimX, rimY, rimRx, burning) {
+    var want = (SCENES[sceneIdx].id === 4) ? 1 : 0;
+    idleVig += (want - idleVig) * Math.min(1, dt * 6);
+    if (burning) return;
+    if (idleVig < 0.003) { FX.vig.style.opacity = '0'; return; }
+    fxVigGeom(ex, ey, rimX, rimY, rimRx);
+    FX.vig.style.opacity = idleVig.toFixed(3);
   }
 
   var fxOn = false;
@@ -1254,6 +1267,7 @@
     }
 
     if (!fxOn) fxHide();
+    fxIdleVig(dt, cx, tipY, cx, rimY, rimRx, fxOn);
     /* smoke: one thin continuous column from the ember up to just under the title */
     var smokeTop = LAY.top;
     stepSmoke(dt, t, emit, cx, tipY + stW * 0.2, cx, S, smokeTop);
