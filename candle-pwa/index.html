@@ -1054,7 +1054,7 @@
 
   /* first censer only: before the flame the room already sits in the soft dark the lit scene settles into;
      lighting then turns that dark into pure black. Eased in/out so switching censers doesn't jump. */
-  var IDLE_VIG = 0.25, idleVig = 0;
+  var IDLE_VIG = 0, idleVig = 0;
   function fxVigGeom(ex, ey, rimX, rimY, rimRx) {
     var bcy = rimY + rimRx * 0.55;
     FX.vig.style.setProperty('--bx', (rimX / W * 100).toFixed(1) + '%');
