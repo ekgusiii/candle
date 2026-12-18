@@ -17,7 +17,7 @@
 <style>
   /* Layout: full-screen dark stage, one candle centered, controls pinned to the bottom. */
   :root {
-    --bg: #0b0a09;
+    --bg: #000;
     --ink: #e9e2d6;
     --ink-dim: #8c8478;
     --amber: #e0b45a;
@@ -27,8 +27,8 @@
     color-scheme: dark;
     /* background while the incense is lit (start / end screens are unaffected) */
     --lit-bg-glow: 255, 125, 50;        /* warm reddish-brown room light (hue) */
-    --lit-bg-glow-alpha: 0.025;         /* its strength; was 0.06 */
-    --lit-vignette: 6, 3, 2;            /* edge darkening tint: near black, still warm */
+    --lit-bg-glow-alpha: 0;         /* its strength; was 0.06 */
+    --lit-vignette: 0, 0, 0;           /* edge darkening tint: near black, still warm */
     --lit-vignette-alpha: 0;            /* old black edge vignette, off: darkness is the #fxVig layer now */
   }
   [hidden] { display: none !important; }
@@ -65,7 +65,7 @@
   /* darkness the candle can't reach: warm near-black multiplied over the photo (texture shows through),
      clear at the flame, easing out to at most 80% far away; tall ellipse; faint grain against banding */
   #fxVig { inset: 0; width: 100%; height: 100%; mix-blend-mode: multiply;
-    background: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 55%) at var(--vx, 50%) var(--vy, 30%), rgba(26,15,8,0.000) 0.0%, rgba(26,15,8,0.014) 7.1%, rgba(26,15,8,0.053) 14.3%, rgba(26,15,8,0.114) 21.4%, rgba(26,15,8,0.192) 28.6%, rgba(26,15,8,0.279) 35.7%, rgba(26,15,8,0.371) 42.9%, rgba(26,15,8,0.459) 50.0%, rgba(26,15,8,0.541) 57.1%, rgba(26,15,8,0.612) 64.3%, rgba(26,15,8,0.671) 71.4%, rgba(26,15,8,0.718) 78.6%, rgba(26,15,8,0.755) 85.7%, rgba(26,15,8,0.781) 92.9%, rgba(26,15,8,0.800) 100.0%); 
+    background: radial-gradient(ellipse var(--vrx, 40%) var(--vry, 55%) at var(--vx, 50%) var(--vy, 30%), rgba(0,0,0,0.000) 0.0%, rgba(0,0,0,0.014) 7.1%, rgba(0,0,0,0.053) 14.3%, rgba(0,0,0,0.114) 21.4%, rgba(0,0,0,0.192) 28.6%, rgba(0,0,0,0.279) 35.7%, rgba(0,0,0,0.371) 42.9%, rgba(0,0,0,0.459) 50.0%, rgba(0,0,0,0.541) 57.1%, rgba(0,0,0,0.612) 64.3%, rgba(0,0,0,0.671) 71.4%, rgba(0,0,0,0.718) 78.6%, rgba(0,0,0,0.755) 85.7%, rgba(0,0,0,0.781) 92.9%, rgba(0,0,0,0.800) 100.0%); 
     /* no darkness on the bowl itself, easing back in smoothly and widely so no ring or edge shows */
     -webkit-mask-image: radial-gradient(ellipse var(--brx, 20%) var(--bry, 12%) at var(--bx, 50%) var(--by, 70%), rgba(0,0,0,0.000) 0%, rgba(0,0,0,0.028) 10%, rgba(0,0,0,0.104) 20%, rgba(0,0,0,0.216) 30%, rgba(0,0,0,0.352) 40%, rgba(0,0,0,0.500) 50%, rgba(0,0,0,0.648) 60%, rgba(0,0,0,0.784) 70%, rgba(0,0,0,0.896) 80%, rgba(0,0,0,0.972) 90%, rgba(0,0,0,1.000) 100%);
             mask-image: radial-gradient(ellipse var(--brx, 20%) var(--bry, 12%) at var(--bx, 50%) var(--by, 70%), rgba(0,0,0,0.000) 0%, rgba(0,0,0,0.028) 10%, rgba(0,0,0,0.104) 20%, rgba(0,0,0,0.216) 30%, rgba(0,0,0,0.352) 40%, rgba(0,0,0,0.500) 50%, rgba(0,0,0,0.648) 60%, rgba(0,0,0,0.784) 70%, rgba(0,0,0,0.896) 80%, rgba(0,0,0,0.972) 90%, rgba(0,0,0,1.000) 100%); }
@@ -712,7 +712,7 @@
        edge:     photo side-edge colours top to bottom, used to fill the screen around it seamlessly
      The first entry is the default; the choice is not remembered between visits. */
   var SCENES = [
-    { id: 4, zoom: 1.25, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', srcLit: 'assets/scenes/scene-4-lit.png', anchor: [0.498, 0.704], body: [620, 0.651], ext: [670, 1095], rimRx: 0.355, rimY: 0.66,  edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
+    { id: 4, zoom: 1.25, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', srcLit: 'assets/scenes/scene-4-lit.png', anchor: [0.498, 0.704], body: [620, 0.651], ext: [670, 1095], rimRx: 0.355, rimY: 0.66,  edge: [[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0]] },
     { id: 1, zoom: 1.18, name: '황동 향로',   src: 'assets/scenes/scene-1.png', anchor: [0.506, 0.735], body: [436, 0.805], ext: [820, 1150], rimRx: 0.233, rimY: 0.722, edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
     { id: 2, zoom: 1.22, name: '검은 철 향로', src: 'assets/scenes/scene-2.png', anchor: [0.508, 0.619], body: [660, 0.693], ext: [616, 1135], rimRx: 0.37,  rimY: 0.6,   edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
     { id: 3, name: '청동 향로',   src: 'assets/scenes/scene-3.png', anchor: [0.497, 0.464], body: [612, 0.634], ext: [484, 1100], rimRx: 0.29,  rimY: 0.462, edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] }
@@ -1144,7 +1144,7 @@
     g.globalAlpha = 1;
     var bgG = g.createLinearGradient(0, boxB.y, 0, boxB.y + boxB.h), nE = scB.edge.length;
     for (var ei = 0; ei < nE; ei++) bgG.addColorStop(ei / (nE - 1), 'rgb(' + mixRGB(scA.edge[ei], scB.edge[ei], xf) + ')');
-    g.fillStyle = '#080706'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     g.globalAlpha = sceneAlpha;
     g.fillStyle = bgG; g.fillRect(0, 0, W, H);
     if (xf < 1) drawScene(scA, boxA, 1);
