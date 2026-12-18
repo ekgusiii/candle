@@ -1042,7 +1042,7 @@
     fxVigGeom(ex, ey, rimX, rimY, rimRx);
     var dk = Math.max(0, Math.min(1, (t - fxStart - DARK_DELAY) / DARK_FADE));
     dk = dk * dk * (3 - 2 * dk);
-    FX.vig.style.opacity = SCENES[sceneIdx].id === 4 ? '1' : (a * dk).toFixed(3);
+    FX.vig.style.opacity = SCENES[sceneIdx].id === 4 ? (IDLE_VIG + (1 - IDLE_VIG) * dk).toFixed(3) : (a * dk).toFixed(3);
     litMix = a * dk;
     FX.on = true;
   }
@@ -1054,7 +1054,7 @@
 
   /* first censer only: before the flame the room already sits in the soft dark the lit scene settles into;
      lighting then turns that dark into pure black. Eased in/out so switching censers doesn't jump. */
-  var idleVig = 0;
+  var IDLE_VIG = 0.8, idleVig = 0;
   function fxVigGeom(ex, ey, rimX, rimY, rimRx) {
     var bcy = rimY + rimRx * 0.55;
     FX.vig.style.setProperty('--bx', (rimX / W * 100).toFixed(1) + '%');
@@ -1068,7 +1068,7 @@
     FX.vig.style.setProperty('--vry', vry.toFixed(0) + 'px');
   }
   function fxIdleVig(dt, ex, ey, rimX, rimY, rimRx, burning) {
-    var want = (SCENES[sceneIdx].id === 4) ? 1 : 0;
+    var want = (SCENES[sceneIdx].id === 4) ? IDLE_VIG : 0;   // pre-light darkness of the first censer (1 = darkest)
     idleVig += (want - idleVig) * Math.min(1, dt * 6);
     if (burning) return;
     if (idleVig < 0.003) { FX.vig.style.opacity = '0'; return; }
