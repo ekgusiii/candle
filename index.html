@@ -1027,7 +1027,7 @@
   }
   /* the flame lights first; the room sinks into darkness after it: DARK_DELAY s later,
      over DARK_FADE s, ease-in-out. Plays once each time the flame comes on. */
-  var DARK_DELAY = 0.5, DARK_FADE = 2.0, fxStart = 0;
+  var DARK_DELAY = 0.5, DARK_FADE = 2.0, DARK_FADE_FIRST = 1.4, fxStart = 0;
   var litMix = 0;   // 0 = unlit photo, 1 = bright photo; follows the room-darkness fade
   function fxUpdate(t, ex, ey, ga, near, rimX, rimY, rimRx, flick) {
     if (!FX.on) fxStart = t;
@@ -1040,7 +1040,8 @@
     fxSet(FX.bloom, ex, ey - b * 0.08, b, b * 1.15, a * 1.0 * flick * li);
     fxSet(FX.rim, rimX, rimY, rimRx * 2.15, rimRx * 0.75, a * (0.45 + 0.55 * near) * (0.9 + 0.1 * br) * li);
     fxVigGeom(ex, ey, rimX, rimY, rimRx);
-    var dk = Math.max(0, Math.min(1, (t - fxStart - DARK_DELAY) / DARK_FADE));
+    var first = SCENES[sceneIdx].id === 4;   // first censer: darkness starts with the flame, so the room never brightens first
+    var dk = Math.max(0, Math.min(1, (t - fxStart - (first ? 0 : DARK_DELAY)) / (first ? DARK_FADE_FIRST : DARK_FADE)));
     dk = dk * dk * (3 - 2 * dk);
     FX.vig.style.opacity = SCENES[sceneIdx].id === 4 ? (IDLE_VIG + (1 - IDLE_VIG) * dk).toFixed(3) : (a * dk).toFixed(3);
     litMix = a * dk;
