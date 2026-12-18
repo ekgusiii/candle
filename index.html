@@ -17,7 +17,7 @@
 <style>
   /* Layout: full-screen dark stage, one candle centered, controls pinned to the bottom. */
   :root {
-    --bg: #000;
+    --bg: #0b0a09;
     --ink: #e9e2d6;
     --ink-dim: #8c8478;
     --amber: #e0b45a;
@@ -712,10 +712,10 @@
        edge:     photo side-edge colours top to bottom, used to fill the screen around it seamlessly
      The first entry is the default; the choice is not remembered between visits. */
   var SCENES = [
-    { id: 4, zoom: 1.25, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', srcLit: 'assets/scenes/scene-4-lit.png', anchor: [0.498, 0.704], body: [620, 0.651], ext: [670, 1095], rimRx: 0.355, rimY: 0.66,  edge: [[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0]] },
-    { id: 1, zoom: 1.18, name: '황동 향로',   src: 'assets/scenes/scene-1.png', anchor: [0.506, 0.735], body: [436, 0.805], ext: [820, 1150], rimRx: 0.233, rimY: 0.722, edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
-    { id: 2, zoom: 1.22, name: '검은 철 향로', src: 'assets/scenes/scene-2.png', anchor: [0.508, 0.619], body: [660, 0.693], ext: [616, 1135], rimRx: 0.37,  rimY: 0.6,   edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
-    { id: 3, name: '청동 향로',   src: 'assets/scenes/scene-3.png', anchor: [0.497, 0.464], body: [612, 0.634], ext: [484, 1100], rimRx: 0.29,  rimY: 0.462, edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] }
+    { id: 4, zoom: 1.25, name: '도자기 그릇', src: 'assets/scenes/scene-4.png', srcLit: 'assets/scenes/scene-4-lit.png', anchor: [0.498, 0.704], body: [620, 0.651], ext: [670, 1095], rimRx: 0.355, rimY: 0.66,  edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
+    { id: 1, zoom: 1.18, name: '황동 향로',   src: 'assets/scenes/scene-1.png', srcLit: 'assets/scenes/scene-1-lit.png', anchor: [0.506, 0.735], body: [436, 0.805], ext: [820, 1150], rimRx: 0.233, rimY: 0.722, edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
+    { id: 2, zoom: 1.22, name: '검은 철 향로', src: 'assets/scenes/scene-2.png', srcLit: 'assets/scenes/scene-2-lit.png', anchor: [0.508, 0.619], body: [660, 0.693], ext: [616, 1135], rimRx: 0.37,  rimY: 0.6,   edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] },
+    { id: 3, name: '청동 향로',   src: 'assets/scenes/scene-3.png', srcLit: 'assets/scenes/scene-3-lit.png', anchor: [0.497, 0.464], body: [612, 0.634], ext: [484, 1100], rimRx: 0.29,  rimY: 0.462, edge: [[15,7,1],[16,7,1],[16,7,1],[16,7,1],[15,7,1],[13,6,1],[16,8,3],[23,11,5],[28,13,5]] }
   ];
   /* fixed screen anchor for the incense (horizontal centre, ~62% down) */
   /* layout, as fractions of the app screen (measured from the small-censer look):
@@ -1027,7 +1027,7 @@
   }
   /* the flame lights first; the room sinks into darkness after it: DARK_DELAY s later,
      over DARK_FADE s, ease-in-out. Plays once each time the flame comes on. */
-  var DARK_DELAY = 0.7, DARK_FADE = 3.0, fxStart = 0;
+  var DARK_DELAY = 0.5, DARK_FADE = 2.0, fxStart = 0;
   var litMix = 0;   // 0 = unlit photo, 1 = bright photo; follows the room-darkness fade
   function fxUpdate(t, ex, ey, ga, near, rimX, rimY, rimRx, flick) {
     if (!FX.on) fxStart = t;
@@ -1143,14 +1143,14 @@
     /* background */
     g.globalAlpha = 1;
     var bgG = g.createLinearGradient(0, boxB.y, 0, boxB.y + boxB.h), nE = scB.edge.length;
-    for (var ei = 0; ei < nE; ei++) bgG.addColorStop(ei / (nE - 1), 'rgb(' + mixRGB(scA.edge[ei], scB.edge[ei], xf) + ')');
-    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    for (var ei = 0; ei < nE; ei++) bgG.addColorStop(ei / (nE - 1), 'rgb(' + mixRGB(scA.edge[ei], scB.edge[ei], xf).map(function (v) { return Math.round(v * (1 - litMix)); }) + ')');
+    g.fillStyle = '#080706'; g.fillRect(0, 0, W, H);
     g.globalAlpha = sceneAlpha;
     g.fillStyle = bgG; g.fillRect(0, 0, W, H);
     if (xf < 1) drawScene(scA, boxA, 1);
     drawScene(scB, boxB, xf);
     /* floor fades into the room colour from the stage bottom down, behind the controls */
-    var fl = mixRGB(scA.edge[5], scB.edge[5], xf), fy0 = LAY.bot - LAY.pad * 0.6;
+    var fl = mixRGB(scA.edge[5], scB.edge[5], xf).map(function (v) { return Math.round(v * (1 - litMix)); }), fy0 = LAY.bot - LAY.pad * 0.6;
     var flG = g.createLinearGradient(0, fy0, 0, fy0 + Math.max(40, (H - fy0) * 0.45));
     flG.addColorStop(0, 'rgba(' + fl + ',0)'); flG.addColorStop(1, 'rgba(' + fl + ',0.92)');
     g.globalAlpha = sceneAlpha; g.fillStyle = flG; g.fillRect(0, fy0, W, H - fy0);
