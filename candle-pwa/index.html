@@ -295,7 +295,9 @@
     if (LANGS.indexOf(sl) >= 0) lang = sl;
   } catch (e) {}
   function tr(k) { return I18N[lang][k]; }
+  var hintTimer = 0;
   function setHint(k) {
+    clearTimeout(hintTimer); elHint.style.opacity = 1;
     if (k) { elHint.setAttribute('data-i18n', k); elHint.textContent = tr(k); }
     else { elHint.removeAttribute('data-i18n'); elHint.textContent = ''; }
   }
@@ -412,7 +414,7 @@
     guideIdx = -1; elGuide.style.opacity = 1;
     gLayers[0].style.opacity = gLayers[1].style.opacity = 0; gTop = 1;
     if (guide === 'mind') { guideLines = pickGuide(seconds()); elGuide.hidden = false; elHint.hidden = true; setHint(''); showGuide(0); }
-    else { elGuide.hidden = true; elHint.hidden = false; setHint('hint'); }
+    else { elGuide.hidden = true; elHint.hidden = false; setHint('hint'); hintTimer = setTimeout(function () { elHint.style.opacity = 0; }, 7000); }
     showRun();
     audioStart();
     setState('igniting', now);
