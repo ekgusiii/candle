@@ -116,6 +116,8 @@
   #customMin, #customSec { -webkit-user-select: text; user-select: text; }
   #customMin:focus, #customSec:focus { outline: none; border-color: var(--amber); }
   .custom small { font-size: 12px; opacity: .7; }
+  /* while typing, the row is lifted above the on-screen keyboard (transform only, so nothing else moves) */
+  .custom.lifted { position: relative; z-index: 5; border-radius: 6px; background: rgb(22,16,12); box-shadow: 0 0 0 10px rgb(22,16,12); }
   .scenes { display: flex; gap: 8px; }
   .scenes button {
     width: 30px; height: 40px; padding: 0; cursor: pointer;
@@ -438,6 +440,28 @@
       if (choice === 'custom') { elCustom.focus(); elCustom.select(); }
     });
   });
+  var liftY = 0;
+  function liftCustom() {
+    var on = document.activeElement === elCustom || document.activeElement === elCustomS;
+    var next = 0;
+    if (on) {
+      var vv = window.visualViewport;
+      var top = document.querySelector('header').getBoundingClientRect().bottom + 24 + (vv ? vv.offsetTop : 0);
+      next = Math.min(0, Math.round(top - (elCustomRow.getBoundingClientRect().top - liftY)));
+    }
+    liftY = next;
+    elCustomRow.classList.toggle('lifted', on);
+    elCustomRow.style.transform = next ? 'translateY(' + next + 'px)' : '';
+  }
+  [elCustom, elCustomS].forEach(function (el) {
+    el.addEventListener('focus', liftCustom);
+    el.addEventListener('blur', function () { setTimeout(liftCustom, 0); });
+  });
+  window.addEventListener('resize', liftCustom);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', liftCustom);
+    window.visualViewport.addEventListener('scroll', liftCustom);
+  }
   function readCustom() {
     var m = Math.max(0, Math.min(60, Math.round(Number(elCustom.value)) || 0));
     var sc = Math.max(0, Math.min(59, Math.round(Number(elCustomS.value)) || 0));
