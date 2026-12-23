@@ -117,7 +117,10 @@
   #customMin:focus, #customSec:focus { outline: none; border-color: var(--amber); }
   .custom small { font-size: 12px; opacity: .7; }
   /* while typing, the row is lifted above the on-screen keyboard (transform only, so nothing else moves) */
-  .custom.lifted { position: relative; z-index: 5; border-radius: 6px; background: rgb(22,16,12); box-shadow: 0 0 0 10px rgb(22,16,12); }
+  #customRow { position: relative; z-index: 5; border-radius: 6px; background: rgba(22,16,12,0); box-shadow: 0 0 0 10px rgba(22,16,12,0);
+    transition: transform .55s cubic-bezier(.32,.72,0,1), background-color .4s ease, box-shadow .4s ease; }
+  #customRow.lifted { background: rgb(22,16,12); box-shadow: 0 0 0 10px rgb(22,16,12); }
+  @media (prefers-reduced-motion: reduce) { #customRow { transition: none; } }
   .scenes { display: flex; gap: 8px; }
   .scenes button {
     width: 30px; height: 40px; padding: 0; cursor: pointer;
@@ -440,16 +443,16 @@
       if (choice === 'custom') { elCustom.focus(); elCustom.select(); }
     });
   });
-  var liftY = 0;
   function liftCustom() {
     var on = document.activeElement === elCustom || document.activeElement === elCustomS;
     var next = 0;
     if (on) {
       var vv = window.visualViewport;
       var top = document.querySelector('header').getBoundingClientRect().bottom + 24 + (vv ? vv.offsetTop : 0);
-      next = Math.min(0, Math.round(top - (elCustomRow.getBoundingClientRect().top - liftY)));
+      var m = getComputedStyle(elCustomRow).transform;          // where it is right now, even mid-glide
+      var now = m && m !== 'none' ? new DOMMatrix(m).m42 : 0;
+      next = Math.min(0, Math.round(top - (elCustomRow.getBoundingClientRect().top - now)));
     }
-    liftY = next;
     elCustomRow.classList.toggle('lifted', on);
     elCustomRow.style.transform = next ? 'translateY(' + next + 'px)' : '';
   }
